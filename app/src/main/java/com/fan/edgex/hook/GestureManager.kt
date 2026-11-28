@@ -408,6 +408,8 @@ object GestureManager {
                     }
                     Intent.ACTION_USER_PRESENT -> {
                         actionDispatcher.onUserUnlocked(ctx)
+                        val autoUpdateEnabled = configRepository.get(AppConfig.AUTO_UPDATE_CHECK) != "false"
+                        UpdateCheckScheduler.onUserPresent(ctx, autoUpdateEnabled)
                     }
                 }
             }
@@ -437,6 +439,8 @@ object GestureManager {
             addAction(HookConfigSnapshot.ACTION_HOOK_STATUS_REQUEST)
             addAction(HookConfigSnapshot.ACTION_EDGE_LIGHTING)
             addAction(HookConfigSnapshot.ACTION_EDGE_LIGHTING_DISMISS)
+            addAction(HookConfigSnapshot.ACTION_SHOW_UPDATE_NOTIFICATION)
+            addAction(HookConfigSnapshot.ACTION_CANCEL_UPDATE_NOTIFICATION)
             addAction(GameModeManager.ACTION_DISABLE)
             addAction(FlashlightManager.ACTION_TURN_OFF)
         }
@@ -521,6 +525,57 @@ object GestureManager {
                         val sysCtx = systemContext ?: ctx
                         val h = mainHandler()
                         h.post { FlashlightManager.turnOff(sysCtx, h) }
+                    }
+                    HookConfigSnapshot.ACTION_SHOW_UPDATE_NOTIFICATION -> {
+                        if (configRepository.get(AppConfig.AUTO_UPDATE_CHECK) == "false") return
+                        val sysCtx = systemContext ?: ctx
+                        val kind = intent.getStringExtra(HookConfigSnapshot.EXTRA_UPDATE_KIND).orEmpty()
+                        val title = intent.getStringExtra(HookConfigSnapshot.EXTRA_UPDATE_TITLE).orEmpty()
+                        val summary = intent.getStringExtra(HookConfigSnapshot.EXTRA_UPDATE_SUMMARY).orEmpty()
+                        if (title.isBlank() || summary.isBlank()) return
+                        when (kind) {
+                            HookConfigSnapshot.UPDATE_KIND_APP -> {
+                                val tag = intent.getStringExtra(HookConfigSnapshot.EXTRA_UPDATE_TAG).orEmpty()
+                                val version = intent.getStringExtra(HookConfigSnapshot.EXTRA_UPDATE_VERSION).orEmpty()
+                                val body = intent.getStringExtra(HookConfigSnapshot.EXTRA_UPDATE_BODY).orEmpty()
+                                val url = intent.getStringExtra(HookConfigSnapshot.EXTRA_UPDATE_URL).orEmpty()
+                                val bigText = intent.getStringExtra(HookConfigSnapshot.EXTRA_UPDATE_BIG_TEXT)
+                                    .orEmpty()
+                                    .ifBlank { summary }
+                                if (tag.isBlank() || version.isBlank()) return
+                                mainHandler().post {
+                                    SystemUpdateNotifier.showAppUpdate(
+                                        context = sysCtx,
+                                        tag = tag,
+                                        version = version,
+                                        body = body,
+                                        url = url,
+                                        title = title,
+                                        summary = summary,
+                                        bigText = bigText,
+                                    )
+                                }
+                            }
+                            HookConfigSnapshot.UPDATE_KIND_DEX -> {
+                                val hashPrefix = intent.getStringExtra(HookConfigSnapshot.EXTRA_DEX_HASH_PREFIX).orEmpty()
+                                val apiVersion = intent.getIntExtra(HookConfigSnapshot.EXTRA_DEX_API_VERSION, 0)
+                                if (hashPrefix.isBlank()) return
+                                mainHandler().post {
+                                    SystemUpdateNotifier.showDexUpdate(
+                                        context = sysCtx,
+                                        hashPrefix = hashPrefix,
+                                        apiVersion = apiVersion,
+                                        title = title,
+                                        summary = summary,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    HookConfigSnapshot.ACTION_CANCEL_UPDATE_NOTIFICATION -> {
+                        val sysCtx = systemContext ?: ctx
+                        val kind = intent.getStringExtra(HookConfigSnapshot.EXTRA_UPDATE_KIND)
+                        mainHandler().post { SystemUpdateNotifier.cancel(sysCtx, kind) }
                     }
                 }
             }

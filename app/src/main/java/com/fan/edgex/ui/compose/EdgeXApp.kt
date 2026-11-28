@@ -2,6 +2,7 @@ package com.fan.edgex.ui.compose
 
 import android.app.Activity
 import android.content.Context
+import android.content.Intent
 import androidx.annotation.StringRes
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -23,11 +24,13 @@ import androidx.compose.ui.res.stringResource
 import com.fan.edgex.R
 import com.fan.edgex.license.PremiumActivator
 import com.fan.edgex.config.AppConfig
+import com.fan.edgex.config.HookConfigSnapshot
 import com.fan.edgex.config.ModuleActivationState
 import com.fan.edgex.config.configPrefs
 import com.fan.edgex.config.getConfigBool
 import com.fan.edgex.config.getConfigString
 import com.fan.edgex.config.putConfig
+import com.fan.edgex.service.UpdateCheckJobService
 import com.fan.edgex.ui.compose.components.EdgeXToast
 import com.fan.edgex.ui.compose.components.UpdateDialog
 import com.fan.edgex.ui.compose.screens.AboutScreen
@@ -49,6 +52,7 @@ import com.fan.edgex.ui.compose.theme.EdgeXAccent
 import com.fan.edgex.ui.compose.theme.EdgeXTheme
 import com.fan.edgex.ui.compose.theme.LocalEdgeXColors
 import com.fan.edgex.utils.UpdateChecker
+import com.fan.edgex.utils.UpdateNotificationManager
 import kotlinx.coroutines.delay
 
 enum class EdgeXRoute(@StringRes val labelRes: Int) {
@@ -79,11 +83,16 @@ data class HomeUiState(
     val moduleActive: Boolean,
     val accent: EdgeXAccent,
     val darkMode: Boolean,
+    val autoUpdateCheck: Boolean,
     val premiumStatus: PremiumActivator.Status,
 )
 
 @Composable
-fun EdgeXApp() {
+fun EdgeXApp(
+    launchIntent: Intent? = null,
+    onConsumeLaunchIntent: () -> Unit = {},
+    onRequestNotificationPermission: () -> Unit = {},
+) {
     val context = LocalContext.current
     val updateChecking = stringResource(R.string.update_checking)
     val updateAlreadyLatest = stringResource(R.string.update_already_latest)
@@ -129,6 +138,30 @@ fun EdgeXApp() {
         if (toast != null) {
             delay(1800)
             toast = null
+        }
+    }
+
+    LaunchedEffect(launchIntent) {
+        val intent = launchIntent ?: return@LaunchedEffect
+        when (intent.getStringExtra(HookConfigSnapshot.EXTRA_UPDATE_KIND)) {
+            HookConfigSnapshot.UPDATE_KIND_APP -> {
+                val tag = intent.getStringExtra(HookConfigSnapshot.EXTRA_UPDATE_TAG).orEmpty()
+                val version = intent.getStringExtra(HookConfigSnapshot.EXTRA_UPDATE_VERSION).orEmpty()
+                val body = intent.getStringExtra(HookConfigSnapshot.EXTRA_UPDATE_BODY).orEmpty()
+                val url = intent.getStringExtra(HookConfigSnapshot.EXTRA_UPDATE_URL).orEmpty()
+                if (tag.isNotBlank() && version.isNotBlank()) {
+                    availableUpdate = UpdateChecker.ReleaseInfo(tag, version, body, url)
+                    UpdateNotificationManager.cancel(context, HookConfigSnapshot.UPDATE_KIND_APP)
+                }
+                onConsumeLaunchIntent()
+            }
+            HookConfigSnapshot.UPDATE_KIND_DEX -> {
+                if (stack.lastOrNull() != EdgeXRoute.Premium) {
+                    stack.add(EdgeXRoute.Premium)
+                }
+                UpdateNotificationManager.cancel(context, HookConfigSnapshot.UPDATE_KIND_DEX)
+                onConsumeLaunchIntent()
+            }
         }
     }
 
@@ -231,6 +264,17 @@ fun EdgeXApp() {
                     EdgeXRoute.About -> AboutScreen(
                         onBack = ::popRoute,
                         showToast = ::showToast,
+                        autoUpdateCheck = uiState.autoUpdateCheck,
+                        onAutoUpdateCheckChanged = { enabled ->
+                            context.putConfig(AppConfig.AUTO_UPDATE_CHECK, enabled)
+                            UpdateCheckJobService.syncSchedule(context)
+                            if (enabled) {
+                                onRequestNotificationPermission()
+                            } else {
+                                UpdateNotificationManager.cancel(context, null)
+                            }
+                            refresh()
+                        },
                         onCheckForUpdates = ::checkForUpdates,
                         onOpenSupportAuthor = { stack.add(EdgeXRoute.Premium) },
                     )
@@ -248,6 +292,7 @@ fun EdgeXApp() {
                     onDismiss = { availableUpdate = null },
                     onSkip = {
                         UpdateChecker.skipVersion(context, release)
+                        UpdateNotificationManager.cancel(context, HookConfigSnapshot.UPDATE_KIND_APP)
                         availableUpdate = null
                     },
                 )
@@ -282,6 +327,7 @@ private fun Context.readHomeUiState(): HomeUiState =
                         android.content.res.Configuration.UI_MODE_NIGHT_YES)
             }
         },
+        autoUpdateCheck = getConfigBool(AppConfig.AUTO_UPDATE_CHECK, default = true),
         premiumStatus = PremiumActivator.status(this),
     )
 

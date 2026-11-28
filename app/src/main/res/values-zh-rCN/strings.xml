@@ -91,6 +91,14 @@
     <string name="update_no_changelog">暂无更新说明。</string>
     <string name="update_checking">正在检查更新…</string>
     <string name="update_view_release">查看发布页</string>
+    <string name="update_notification_channel_name">更新通知</string>
+    <string name="update_notification_channel_desc">当 EdgeX 或支持者附加功能有新版本时提醒</string>
+    <string name="update_notification_app_title">EdgeX 新版本 v%s 可用</string>
+    <string name="update_notification_app_fallback_text">点击查看更新说明与下载</string>
+    <string name="update_notification_dex_title">支持者附加功能有新版本</string>
+    <string name="update_notification_dex_text">发现新构建 %s，点击前往支持者附加功能页面更新。</string>
+    <string name="update_auto_check_title">自动检查更新</string>
+    <string name="update_auto_check_subtitle">每 48 小时后台检查应用与支持者插件更新并通知</string>
 
     <!-- 打赏 -->
     <string name="label_donate">打赏</string>
