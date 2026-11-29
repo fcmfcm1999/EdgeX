@@ -94,6 +94,14 @@
     <string name="update_no_changelog">No changelog available.</string>
     <string name="update_checking">Checking for updates…</string>
     <string name="update_view_release">View release</string>
+    <string name="update_notification_channel_name">Update notifications</string>
+    <string name="update_notification_channel_desc">Alerts when a new EdgeX or Supporter Extras update is available</string>
+    <string name="update_notification_app_title">EdgeX v%s available</string>
+    <string name="update_notification_app_fallback_text">Tap to view changelog and download</string>
+    <string name="update_notification_dex_title">Supporter Extras update available</string>
+    <string name="update_notification_dex_text">New build %s is ready. Tap to open Supporter Extras and update.</string>
+    <string name="update_auto_check_title">Auto-check updates</string>
+    <string name="update_auto_check_subtitle">Notify for EdgeX and Supporter Extras updates every 48h</string>
 
     <string name="label_donate">Tip me</string>
     <string name="label_donate_desc">Buy me more AI token</string>

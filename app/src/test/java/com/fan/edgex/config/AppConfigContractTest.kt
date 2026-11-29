@@ -38,6 +38,7 @@ class AppConfigContractTest {
             AppConfig.GESTURES_TRIGGER_LOCKED,
             AppConfig.KEYS_TRIGGER_SCREEN_OFF,
             AppConfig.KEYS_TRIGGER_LOCKED,
+            AppConfig.AUTO_UPDATE_CHECK,
         )
         keys.forEach { key ->
             assertTrue("Expected $key to be exported to hook snapshot", HookConfigSnapshot.isHookRuntimeKey(key))

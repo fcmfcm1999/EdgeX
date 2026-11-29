@@ -52,6 +52,7 @@ import androidx.compose.ui.unit.sp
 import androidx.core.net.toUri
 import com.fan.edgex.BuildConfig
 import com.fan.edgex.R
+import com.fan.edgex.config.HookConfigSnapshot
 import com.fan.edgex.license.PremiumActivator
 import com.fan.edgex.ui.compose.components.EdgeXDivider
 import com.fan.edgex.ui.compose.components.EdgeXIcon
@@ -59,10 +60,13 @@ import com.fan.edgex.ui.compose.components.EdgeXIconBox
 import com.fan.edgex.ui.compose.components.EdgeXIcons
 import com.fan.edgex.ui.compose.components.EdgeXListGroup
 import com.fan.edgex.ui.compose.components.EdgeXRow
+import com.fan.edgex.ui.compose.components.EdgeXSwitchRow
 import com.fan.edgex.ui.compose.components.EdgeXTopBar
 import com.fan.edgex.ui.compose.theme.EdgeXRadius
 import com.fan.edgex.ui.compose.theme.LocalEdgeXColors
 import com.fan.edgex.utils.DonateDialog
+import com.fan.edgex.utils.UpdateChecker
+import com.fan.edgex.utils.UpdateNotificationManager
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -144,6 +148,8 @@ fun PremiumScreen(
                     updateCheckStarted = true
                     updateStatusText = when (updateResult) {
                         PremiumActivator.UpdateResult.Updated -> {
+                            UpdateChecker.clearLastNotifiedDex(context)
+                            UpdateNotificationManager.cancel(context, HookConfigSnapshot.UPDATE_KIND_DEX)
                             refreshStatus()
                             showToast(context.getString(R.string.premium_update_success))
                             context.getString(R.string.premium_update_success)
@@ -419,6 +425,8 @@ private fun SupportGrid(showToast: (String) -> Unit) {
 fun AboutScreen(
     onBack: () -> Unit,
     showToast: (String) -> Unit,
+    autoUpdateCheck: Boolean,
+    onAutoUpdateCheckChanged: (Boolean) -> Unit,
     onCheckForUpdates: () -> Unit,
     onOpenSupportAuthor: () -> Unit,
     modifier: Modifier = Modifier,
@@ -475,6 +483,14 @@ fun AboutScreen(
             ) {
                 EdgeXIcon(EdgeXIcons.ChevronRight, contentDescription = null, tint = LocalEdgeXColors.current.onSurface)
             }
+            EdgeXDivider()
+            EdgeXSwitchRow(
+                title = stringResource(R.string.update_auto_check_title),
+                subtitle = stringResource(R.string.update_auto_check_subtitle),
+                icon = R.drawable.ic_notifications,
+                checked = autoUpdateCheck,
+                onCheckedChange = onAutoUpdateCheckChanged,
+            )
             EdgeXDivider()
             EdgeXRow(
                 title = stringResource(R.string.compose_about_support_author),
