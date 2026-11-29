@@ -102,8 +102,11 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="6dp"
+                    android:autoLink="email"
                     android:gravity="center"
+                    android:linksClickable="true"
                     android:textColor="@color/ui_text_secondary"
+                    android:textIsSelectable="true"
                     android:textSize="14sp"
                     android:visibility="gone" />
 
