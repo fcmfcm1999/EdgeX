@@ -42,7 +42,8 @@
     <string name="premium_section_features">支持者附加功能</string>
     <string name="premium_status_active">支持者附加功能已激活</string>
     <string name="premium_status_reboot">需要重启</string>
-    <string name="premium_desc_not_activated">这里收录了一些我为捐赠者准备的小功能，也包括一些不太正经但可能有用的想法。\n\n捐赠 20 元或以上后，请将捐赠截图发送至 fcmfantasy1999@gmail.com，我会回复激活码。\n\n如果你在 2026 年 5 月 21 日前捐赠过任意金额，也请附上捐赠截图。</string>
+    <string name="premium_desc_not_activated">EdgeX 的所有基础功能都是完全免费的，无需捐赠即可正常使用。\n\n这里只是一些我为捐赠者准备的附加小功能，也包括一些不太正经但可能有用的想法。我希望你捐赠是因为喜欢 EdgeX 的基础功能，而不是为了这两个无聊的小附加功能。\n\n捐赠纯属自愿支持，并非商业交易，不提供售后服务，也不支持退款。\n\n捐赠 20 元或以上后，请将捐赠截图发送至 fcmfantasy1999@gmail.com，我会回复激活码。</string>
+    <string name="premium_email_copied">邮箱已复制</string>
     <string name="premium_desc_reboot">重启设备以启用支持者附加功能</string>
     <string name="premium_code_label">激活码：%s</string>
     <string name="premium_deactivate">解绑</string>

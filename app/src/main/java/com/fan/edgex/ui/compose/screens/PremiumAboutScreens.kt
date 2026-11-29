@@ -1,5 +1,7 @@
 package com.fan.edgex.ui.compose.screens
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.widget.Toast
@@ -42,10 +44,17 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -220,6 +229,7 @@ fun PremiumScreen(
             availableUpdate = availableUpdate,
             isUpdating = isUpdating,
             onUpdate = onUpdate,
+            showToast = showToast,
         )
         PremiumSectionLabel(stringResource(R.string.compose_premium_features))
         EdgeXListGroup(modifier = Modifier.padding(16.dp)) {
@@ -251,7 +261,9 @@ private fun SupporterExtrasHero(
     availableUpdate: PremiumActivator.DexUpdateStatus.Available?,
     isUpdating: Boolean,
     onUpdate: () -> Unit,
+    showToast: (String) -> Unit,
 ) {
+    val context = LocalContext.current
     val colors = LocalEdgeXColors.current
     val activated = status != PremiumActivator.Status.NotActivated
     val dotColor = when (status) {
@@ -308,8 +320,17 @@ private fun SupporterExtrasHero(
                     fontSize = 32.sp,
                     lineHeight = 35.sp,
                 )
-                premiumDetailText(status)?.let {
-                    Text(it, color = Color(0xFFF4F0E8).copy(alpha = 0.78f), fontSize = 12.sp, lineHeight = 17.sp)
+                premiumDetailText(status)?.let { detailText ->
+                    Text(
+                        text = buildLinkedEmailText(
+                            text = detailText,
+                            linkColor = colors.accentSoft,
+                            onEmailClick = { context.openSupportEmail(showToast) },
+                        ),
+                        color = Color(0xFFF4F0E8).copy(alpha = 0.78f),
+                        fontSize = 12.sp,
+                        lineHeight = 17.sp,
+                    )
                 }
                 updateStatusText?.let {
                     Text(
@@ -779,6 +800,51 @@ private fun deactivateSupporterExtras(context: Context, onComplete: (String) -> 
             )
             onComplete(message)
         }
+    }
+}
+
+private const val SUPPORT_EMAIL = "fcmfantasy1999@gmail.com"
+
+private fun buildLinkedEmailText(
+    text: String,
+    linkColor: Color,
+    onEmailClick: () -> Unit,
+): AnnotatedString = buildAnnotatedString {
+    val startIndex = text.indexOf(SUPPORT_EMAIL)
+    if (startIndex < 0) {
+        append(text)
+        return@buildAnnotatedString
+    }
+    append(text.substring(0, startIndex))
+    withLink(
+        LinkAnnotation.Clickable(
+            tag = "support_email",
+            styles = TextLinkStyles(
+                style = SpanStyle(
+                    color = linkColor,
+                    fontWeight = FontWeight.Medium,
+                    textDecoration = TextDecoration.Underline,
+                ),
+            ),
+            linkInteractionListener = { onEmailClick() },
+        ),
+    ) {
+        append(SUPPORT_EMAIL)
+    }
+    append(text.substring(startIndex + SUPPORT_EMAIL.length))
+}
+
+private fun Context.copySupportEmail(showToast: (String) -> Unit) {
+    val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+    clipboard?.setPrimaryClip(ClipData.newPlainText(SUPPORT_EMAIL, SUPPORT_EMAIL))
+    showToast(getString(R.string.premium_email_copied))
+}
+
+private fun Context.openSupportEmail(showToast: (String) -> Unit) {
+    val intent = Intent(Intent.ACTION_SENDTO, "mailto:$SUPPORT_EMAIL".toUri())
+    val launched = runCatching { startActivity(intent) }.isSuccess
+    if (!launched) {
+        copySupportEmail(showToast)
     }
 }
 
