@@ -41,6 +41,7 @@ fun Context.putConfigsSync(vararg entries: Pair<String, String>): Boolean {
 }
 
 fun Context.broadcastFullConfigSnapshot() {
+    com.fan.edgex.ui.MultiActionIconUtils.syncCustomIconData(this)
     HookConfigSnapshot.writeFromPreferences(this)
     val values = configPrefs().all
         .mapValues { (_, value) -> value?.toString() ?: "" }

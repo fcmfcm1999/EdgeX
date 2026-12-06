@@ -20,6 +20,8 @@ import androidx.recyclerview.widget.RecyclerView
 import com.fan.edgex.R
 import com.fan.edgex.config.ActionFlowStore
 import com.fan.edgex.config.AppConfig
+import com.fan.edgex.config.MultiActionStore
+import com.fan.edgex.config.configPrefs
 import com.fan.edgex.config.putConfig
 
 @Deprecated("Use Compose ActionSelectionSheet instead")
@@ -99,6 +101,11 @@ class ActionSelectionActivity : AppCompatActivity() {
         fun resolveActionLabel(context: Context, code: String, fallbackLabel: String): String {
             if (code.isEmpty() || code == "none") {
                 return context.getString(R.string.action_none)
+            }
+            MultiActionStore.extractId(code)?.let { id ->
+                val liveName = MultiActionStore.get(context.configPrefs(), id)?.name?.trim()
+                if (!liveName.isNullOrEmpty()) return liveName
+                return fallbackLabel.ifBlank { context.getString(R.string.action_multi_action) }
             }
             if (code.startsWith("music_control:")) {
                 val subCode = code.removePrefix("music_control:")
