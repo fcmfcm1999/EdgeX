@@ -8,9 +8,6 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.ServiceConnection
-import android.graphics.Bitmap
-import android.graphics.BitmapFactory
-import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
 import android.media.AudioManager
 import android.net.wifi.WifiManager
@@ -23,8 +20,6 @@ import android.os.UserHandle
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.telephony.TelephonyManager
-import android.util.Base64
-import android.util.LruCache
 import android.view.KeyEvent
 import android.widget.Toast
 import com.fan.edgex.BuildConfig
@@ -33,7 +28,6 @@ import com.fan.edgex.IShellExecutor
 import com.fan.edgex.R
 import com.fan.edgex.config.ActionFlowStore
 import com.fan.edgex.config.AppConfig
-import com.fan.edgex.config.MultiActionIconCodec
 import com.fan.edgex.config.MultiActionStore
 import com.fan.edgex.config.ThemeColorResolver
 import com.fan.edgex.config.HookConfigSnapshot
@@ -59,7 +53,6 @@ internal class GestureActionDispatcher(
     private val pendingUnlockActions = ArrayDeque<PendingUnlockAction>()
     private var idleUnbindRunnable: Runnable? = null
     private val SHELL_SERVICE_IDLE_TIMEOUT_MS = 5 * 60 * 1000L
-    private val customMultiActionIconCache = LruCache<String, Bitmap>(32)
 
     private data class PendingUnlockAction(
         val action: String,
@@ -577,32 +570,11 @@ internal class GestureActionDispatcher(
         }
         val multiActionId = MultiActionStore.extractId(action)
         if (multiActionId != null) {
-            return loadMultiActionIcon(context, multiActionId)
+            return HookMultiActionIconLoader.load(context, multiActionId, resolveConfig)
         }
         val resId = actionToIconRes(action)
         if (resId == 0) return null
         return ModuleRes.getDrawable(resId)
-    }
-
-    private fun loadMultiActionIcon(context: Context, id: String): Drawable? {
-        val iconRef = resolveConfig(MultiActionStore.iconKey(id))
-        if (iconRef.isBlank()) return null
-
-        MultiActionIconCodec.extractAppPackage(iconRef)?.let { pkg ->
-            return runCatching { context.packageManager.getApplicationIcon(pkg).mutate() }.getOrNull()
-        }
-
-        val payload = resolveConfig(MultiActionStore.iconDataKey(id))
-        val base64Data = MultiActionIconCodec.extractBase64(iconRef, payload) ?: return null
-        val cached = customMultiActionIconCache.get(payload)?.takeUnless { it.isRecycled }
-        val bitmap = cached ?: runCatching {
-            val bytes = Base64.decode(base64Data, Base64.DEFAULT)
-            BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
-        }.getOrNull()?.also { decoded ->
-            customMultiActionIconCache.put(payload, decoded)
-        } ?: return null
-
-        return BitmapDrawable(context.resources, bitmap)
     }
 
     private fun actionToIconRes(action: String): Int = when {

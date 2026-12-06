@@ -94,6 +94,17 @@ class ActionSelectionActivity : AppCompatActivity() {
                     return
                 }
             }
+            MultiActionStore.extractId(code)?.let { id ->
+                val iconRef = MultiActionStore.get(context.configPrefs(), id)?.iconRef.orEmpty()
+                if (iconRef.isNotEmpty()) {
+                    val icon = MultiActionIconUtils.resolveDrawable(context, iconRef)
+                    if (icon != null) {
+                        imageView.setImageDrawable(icon)
+                        imageView.imageTintList = null
+                        return
+                    }
+                }
+            }
             imageView.setImageResource(actionIconRes(code))
             imageView.imageTintList = ColorStateList.valueOf(Color.WHITE)
         }
