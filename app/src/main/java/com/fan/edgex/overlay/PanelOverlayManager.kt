@@ -317,19 +317,23 @@ private class PanelOverlayWindow(
         }
         val customDrawable = loadCustomDrawable(item.action)
         val isFullColorIcon = customDrawable != null
+        val iconBoxSize = if (showText) (42 * dp).toInt() else (48 * dp).toInt()
         val iconSize = when {
             isFullColorIcon && showText -> (42 * dp).toInt()
             isFullColorIcon -> (48 * dp).toInt()
             showText -> (30 * dp).toInt()
             else -> (34 * dp).toInt()
         }
-        container.addView(ImageView(context).apply {
-            scaleType = ImageView.ScaleType.FIT_CENTER
-            setImageDrawable(customDrawable ?: ModuleRes.getDrawable(iconForAction(item.action))?.mutate())
-            if (!isFullColorIcon) {
-                setColorFilter(Color.WHITE)
-            }
-        }, LinearLayout.LayoutParams(iconSize, iconSize))
+        val iconSlot = FrameLayout(context).apply {
+            addView(ImageView(context).apply {
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                setImageDrawable(customDrawable ?: ModuleRes.getDrawable(iconForAction(item.action))?.mutate())
+                if (!isFullColorIcon) {
+                    setColorFilter(Color.WHITE)
+                }
+            }, FrameLayout.LayoutParams(iconSize, iconSize, Gravity.CENTER))
+        }
+        container.addView(iconSlot, LinearLayout.LayoutParams(iconBoxSize, iconBoxSize))
         if (showText) {
             container.addView(TextView(context).apply {
                 text = item.title
