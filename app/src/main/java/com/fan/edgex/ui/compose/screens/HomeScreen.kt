@@ -73,6 +73,8 @@ data class HomeCallbacks(
     val setHapticType: (String) -> Unit,
     val setGestureExecuteOnRelease: (Boolean) -> Unit,
     val setHideLauncherIcon: (Boolean) -> Unit,
+    val exportConfig: () -> Unit,
+    val importConfig: () -> Unit,
 )
 
 private data class HapticFeedbackType(
@@ -352,6 +354,7 @@ private fun SectionLabel(label: String) {
 @Composable
 private fun AdvancedSettings(state: HomeUiState, callbacks: HomeCallbacks) {
     var showHapticTypeSheet by remember { mutableStateOf(false) }
+    var showConfigBackupSheet by remember { mutableStateOf(false) }
     val hapticType = hapticFeedbackTypes.firstOrNull { it.value == state.hapticType }
         ?: hapticFeedbackTypes.first()
     val hapticTypeLabel = stringResource(hapticType.labelRes)
@@ -364,6 +367,19 @@ private fun AdvancedSettings(state: HomeUiState, callbacks: HomeCallbacks) {
             showHapticTypeSheet = false
         },
         onDismiss = { showHapticTypeSheet = false },
+    )
+
+    ConfigBackupSheet(
+        open = showConfigBackupSheet,
+        onExport = {
+            showConfigBackupSheet = false
+            callbacks.exportConfig()
+        },
+        onImport = {
+            showConfigBackupSheet = false
+            callbacks.importConfig()
+        },
+        onDismiss = { showConfigBackupSheet = false },
     )
 
     EdgeXListGroup(modifier = Modifier.padding(horizontal = 16.dp)) {
@@ -413,6 +429,64 @@ private fun AdvancedSettings(state: HomeUiState, callbacks: HomeCallbacks) {
             icon = EdgeXIcons.VisibilityOff,
             modifier = Modifier.testTag("home_switch_hide_launcher_icon"),
         )
+        EdgeXDivider()
+        EdgeXRow(
+            title = stringResource(R.string.menu_config_backup),
+            subtitle = stringResource(R.string.menu_config_backup_desc),
+            icon = EdgeXIcons.Save,
+            onClick = { showConfigBackupSheet = true },
+            modifier = Modifier.testTag("home_config_backup"),
+        ) {
+            EdgeXIcon(
+                EdgeXIcons.ChevronRight,
+                contentDescription = null,
+                tint = LocalEdgeXColors.current.onSurfaceDim,
+            )
+        }
+    }
+}
+
+@Composable
+private fun ConfigBackupSheet(
+    open: Boolean,
+    onExport: () -> Unit,
+    onImport: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    EdgeXBottomSheet(
+        open = open,
+        title = stringResource(R.string.menu_config_backup),
+        onDismissRequest = onDismiss,
+    ) {
+        EdgeXListGroup {
+            EdgeXRow(
+                title = stringResource(R.string.menu_export_config),
+                subtitle = stringResource(R.string.menu_export_config_desc),
+                icon = EdgeXIcons.ExportConfig,
+                onClick = onExport,
+                modifier = Modifier.testTag("sheet_export_config"),
+            ) {
+                EdgeXIcon(
+                    EdgeXIcons.ChevronRight,
+                    contentDescription = null,
+                    tint = LocalEdgeXColors.current.onSurfaceDim,
+                )
+            }
+            EdgeXDivider()
+            EdgeXRow(
+                title = stringResource(R.string.menu_import_config),
+                subtitle = stringResource(R.string.menu_import_config_desc),
+                icon = EdgeXIcons.ImportConfig,
+                onClick = onImport,
+                modifier = Modifier.testTag("sheet_import_config"),
+            ) {
+                EdgeXIcon(
+                    EdgeXIcons.ChevronRight,
+                    contentDescription = null,
+                    tint = LocalEdgeXColors.current.onSurfaceDim,
+                )
+            }
+        }
     }
 }
 

@@ -5,17 +5,23 @@ import android.content.Context
 import android.content.Intent
 import androidx.annotation.StringRes
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -24,6 +30,11 @@ import androidx.compose.ui.res.stringResource
 import com.fan.edgex.R
 import com.fan.edgex.license.PremiumActivator
 import com.fan.edgex.config.AppConfig
+import com.fan.edgex.config.ConfigBackupCodec
+import com.fan.edgex.config.ConfigBackupData
+import com.fan.edgex.config.ConfigBackupError
+import com.fan.edgex.config.ConfigBackupException
+import com.fan.edgex.config.ConfigBackupManager
 import com.fan.edgex.config.HookConfigSnapshot
 import com.fan.edgex.config.ModuleActivationState
 import com.fan.edgex.config.configPrefs
@@ -54,7 +65,10 @@ import com.fan.edgex.ui.compose.theme.LocalEdgeXColors
 import com.fan.edgex.utils.LauncherIconController
 import com.fan.edgex.utils.UpdateChecker
 import com.fan.edgex.utils.UpdateNotificationManager
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 enum class EdgeXRoute(@StringRes val labelRes: Int) {
     Home(R.string.compose_route_home),
@@ -100,9 +114,11 @@ fun EdgeXApp(
     val updateAlreadyLatest = stringResource(R.string.update_already_latest)
     val stack = remember { mutableStateListOf(EdgeXRoute.Home) }
     val saveableStateHolder = rememberSaveableStateHolder()
+    val coroutineScope = rememberCoroutineScope()
     var uiState by remember { mutableStateOf(context.readHomeUiState()) }
     var toast by remember { mutableStateOf<String?>(null) }
     var availableUpdate by remember { mutableStateOf<UpdateChecker.ReleaseInfo?>(null) }
+    var pendingImportBackup by remember { mutableStateOf<ConfigBackupData?>(null) }
 
     fun refresh() {
         uiState = context.readHomeUiState()
@@ -110,6 +126,47 @@ fun EdgeXApp(
 
     fun showToast(message: String) {
         toast = message
+    }
+
+    val exportConfigLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument(ConfigBackupCodec.MIME_TYPE_JSON),
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        coroutineScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                ConfigBackupManager.exportToUri(context, uri)
+            }
+            result.onSuccess { summary ->
+                showToast(context.getString(R.string.config_export_success, summary.entryCount))
+            }.onFailure {
+                showToast(context.getString(R.string.config_export_failed))
+            }
+        }
+    }
+
+    val importConfigLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        coroutineScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                ConfigBackupManager.readBackupFromUri(context, uri)
+            }
+            result.onSuccess { backup ->
+                pendingImportBackup = backup
+            }.onFailure { throwable ->
+                val errorRes = when ((throwable as? ConfigBackupException)?.error) {
+                    ConfigBackupError.UNSUPPORTED_VERSION -> R.string.config_import_unsupported_version
+                    ConfigBackupError.EMPTY_INPUT,
+                    ConfigBackupError.INVALID_JSON,
+                    ConfigBackupError.INVALID_FORMAT,
+                    ConfigBackupError.INVALID_ENTRIES -> R.string.config_import_invalid_file
+                    ConfigBackupError.FILE_TOO_LARGE,
+                    null -> R.string.config_import_failed
+                }
+                showToast(context.getString(errorRes))
+            }
+        }
     }
 
     fun popRoute() {
@@ -221,6 +278,20 @@ fun EdgeXApp(
                                 LauncherIconController.setHidden(context, hidden)
                                 refresh()
                             },
+                            exportConfig = {
+                                runCatching {
+                                    exportConfigLauncher.launch(ConfigBackupCodec.defaultBackupFileName())
+                                }.onFailure {
+                                    showToast(context.getString(R.string.config_export_failed))
+                                }
+                            },
+                            importConfig = {
+                                runCatching {
+                                    importConfigLauncher.launch(arrayOf("*/*"))
+                                }.onFailure {
+                                    showToast(context.getString(R.string.config_import_failed))
+                                }
+                            },
                         ),
                     )
                     EdgeXRoute.Gestures -> GesturesScreen(
@@ -301,6 +372,51 @@ fun EdgeXApp(
                         UpdateChecker.skipVersion(context, release)
                         UpdateNotificationManager.cancel(context, HookConfigSnapshot.UPDATE_KIND_APP)
                         availableUpdate = null
+                    },
+                )
+            }
+
+            pendingImportBackup?.let { backup ->
+                AlertDialog(
+                    onDismissRequest = { pendingImportBackup = null },
+                    title = { Text(stringResource(R.string.config_import_confirm_title)) },
+                    text = {
+                        Text(
+                            stringResource(
+                                R.string.config_import_confirm_message,
+                                backup.entries.size,
+                            ),
+                        )
+                    },
+                    confirmButton = {
+                        TextButton(
+                            onClick = {
+                                pendingImportBackup = null
+                                coroutineScope.launch {
+                                    val applied = withContext(Dispatchers.IO) {
+                                        ConfigBackupManager.applyBackup(context, backup)
+                                    }
+                                    if (applied) {
+                                        refresh()
+                                        showToast(
+                                            context.getString(
+                                                R.string.config_import_success,
+                                                backup.entries.size,
+                                            ),
+                                        )
+                                    } else {
+                                        showToast(context.getString(R.string.config_import_failed))
+                                    }
+                                }
+                            },
+                        ) {
+                            Text(stringResource(R.string.config_import_confirm_action))
+                        }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { pendingImportBackup = null }) {
+                            Text(stringResource(android.R.string.cancel))
+                        }
                     },
                 )
             }
