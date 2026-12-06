@@ -49,11 +49,14 @@ import com.fan.edgex.R
 import com.fan.edgex.config.ActionEntryPoint
 import com.fan.edgex.config.ActionPickerScope
 import com.fan.edgex.config.AppConfig
+import com.fan.edgex.config.MultiActionStore
 import com.fan.edgex.config.ThemeColorResolver
+import com.fan.edgex.config.configPrefs
 import com.fan.edgex.config.getConfigString
 import com.fan.edgex.config.putConfig
 import com.fan.edgex.config.putConfigsSync
 import com.fan.edgex.ui.ActionSelectionActivity
+import com.fan.edgex.ui.MultiActionIconUtils
 import com.fan.edgex.ui.compose.components.ActionSelectionItem
 import com.fan.edgex.ui.compose.components.ActionSelectionSheet
 import com.fan.edgex.ui.compose.components.EdgeXIcon
@@ -589,6 +592,13 @@ private fun Context.handlePanelAction(prefKey: String, title: String, action: Ac
 }
 
 private fun Context.loadPanelAppIcon(action: String): Drawable? {
+    MultiActionStore.extractId(action)?.let { id ->
+        val iconRef = MultiActionStore.get(configPrefs(), id)?.iconRef.orEmpty()
+        if (iconRef.isNotEmpty()) {
+            return MultiActionIconUtils.resolveDrawable(this, iconRef)?.foregroundOrSelf()
+        }
+        return null
+    }
     val packageName = when {
         action.startsWith("launch_app:") -> action.removePrefix("launch_app:")
         action.startsWith("app_shortcut:") -> action.removePrefix("app_shortcut:").substringBefore(":")

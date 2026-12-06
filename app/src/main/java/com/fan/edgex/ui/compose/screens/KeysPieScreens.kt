@@ -50,6 +50,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.Dp
@@ -63,6 +64,9 @@ import com.fan.edgex.R
 import com.fan.edgex.config.ActionEntryPoint
 import com.fan.edgex.config.ActionPickerScope
 import com.fan.edgex.config.AppConfig
+import com.fan.edgex.config.MultiActionStore
+import com.fan.edgex.config.configPrefs
+import com.fan.edgex.ui.MultiActionIconUtils
 import com.fan.edgex.config.getConfigBool
 import com.fan.edgex.config.getConfigString
 import com.fan.edgex.config.putConfig
@@ -642,15 +646,25 @@ private fun PieModelEditor(
                     val baseSize = (ringThicknessDp * 0.58f).coerceIn(12.dp * scale, 30.dp * scale)
                     if (isSelected) baseSize * 1.12f else baseSize
                 }
+                val isTextSlot = slot.appIcon == null && slot.icon == null && slot.label.isNotBlank()
+                val slotBoxWidth = if (isTextSlot) {
+                    with(density) {
+                        val (innerR, outerR) = geometry.ringRadii(slot.sector.ring)
+                        ((outerR - innerR).toDp() * 1.35f).coerceAtLeast(iconBoxSize)
+                    }
+                } else {
+                    iconBoxSize
+                }
                 Box(
                     modifier = Modifier
                         .align(Alignment.TopStart)
-                        .size(iconBoxSize)
+                        .size(width = slotBoxWidth, height = iconBoxSize)
                         .offset {
-                            val halfSize = with(density) { (iconBoxSize / 2f).toPx() }
+                            val halfWidth = with(density) { (slotBoxWidth / 2f).toPx() }
+                            val halfHeight = with(density) { (iconBoxSize / 2f).toPx() }
                             IntOffset(
-                                x = (center.x - halfSize).roundToInt(),
-                                y = (center.y - halfSize).roundToInt(),
+                                x = (center.x - halfWidth).roundToInt(),
+                                y = (center.y - halfHeight).roundToInt(),
                             )
                         },
                     contentAlignment = Alignment.Center,
@@ -668,21 +682,24 @@ private fun Context.loadPieSlots(edge: PieEdge): List<PieSlotUi> {
         val ring = ringIndex + 1
         (0 until AppConfig.PIE_SLOTS_PER_RING).map { slot ->
             val action = getConfigString(AppConfig.pieSlot(edge.id, ring, slot), "none")
-            val label = getConfigString(AppConfig.pieSlotLabel(edge.id, ring, slot), none)
+            val rawLabel = getConfigString(AppConfig.pieSlotLabel(edge.id, ring, slot), none)
                 .takeIf { it.isNotBlank() }
                 ?: none
-            val appIcon = loadLaunchAppIcon(action)
+            val label = resolvePieSlotLabel(action, rawLabel)
+            val customIcon = loadPieSlotDrawable(action)
             val isFrozen = isLaunchAppFrozen(action)
+            val isMultiAction = MultiActionStore.extractId(action) != null
             PieSlotUi(
                 sector = PieSector(ring, slot),
                 label = label,
                 action = action,
-                icon = if (AppConfig.isActiveActionValue(action) && appIcon == null) {
-                    ActionSelectionActivity.actionIconRes(action)
-                } else {
-                    null
+                icon = when {
+                    !AppConfig.isActiveActionValue(action) -> null
+                    customIcon != null -> null
+                    isMultiAction && label.isNotBlank() -> null
+                    else -> ActionSelectionActivity.actionIconRes(action)
                 },
-                appIcon = appIcon,
+                appIcon = customIcon,
                 isFrozen = isFrozen,
             )
         }
@@ -692,10 +709,28 @@ private fun Context.loadPieSlots(edge: PieEdge): List<PieSlotUi> {
 private val PieSlotUi.isConfigured: Boolean
     get() = AppConfig.isActiveActionValue(action)
 
-private fun Context.loadLaunchAppIcon(action: String): Drawable? {
-    if (!action.startsWith("launch_app:")) return null
-    val packageName = action.removePrefix("launch_app:")
-    return runCatching { packageManager.getApplicationIcon(packageName) }.getOrNull()
+private fun Context.resolvePieSlotLabel(action: String, fallbackLabel: String): String {
+    val multiActionId = MultiActionStore.extractId(action)
+    if (multiActionId != null) {
+        val liveName = MultiActionStore.get(configPrefs(), multiActionId)?.name?.trim()
+        if (!liveName.isNullOrEmpty()) return liveName
+    }
+    return fallbackLabel
+}
+
+private fun Context.loadPieSlotDrawable(action: String): Drawable? {
+    if (action.startsWith("launch_app:")) {
+        val packageName = action.removePrefix("launch_app:")
+        return runCatching { packageManager.getApplicationIcon(packageName) }.getOrNull()
+    }
+    val multiActionId = MultiActionStore.extractId(action)
+    if (multiActionId != null) {
+        val iconRef = MultiActionStore.get(configPrefs(), multiActionId)?.iconRef.orEmpty()
+        if (iconRef.isNotEmpty()) {
+            return MultiActionIconUtils.resolveDrawable(this, iconRef)
+        }
+    }
+    return null
 }
 
 private fun Context.isLaunchAppFrozen(action: String): Boolean {
@@ -751,15 +786,24 @@ private fun PieSlotIcon(slot: PieSlotUi, tint: Color, iconSize: Dp) {
                 }
             }
         }
-    } else {
-        slot.icon?.let { icon ->
-            EdgeXIcon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = tint,
-                modifier = Modifier.size(iconSize),
-            )
-        }
+    } else if (slot.icon != null) {
+        EdgeXIcon(
+            imageVector = slot.icon,
+            contentDescription = null,
+            tint = tint,
+            modifier = Modifier.size(iconSize),
+        )
+    } else if (slot.label.isNotBlank()) {
+        Text(
+            text = slot.label.take(4),
+            color = tint,
+            fontSize = (iconSize.value * 0.44f).coerceIn(7f, 11f).sp,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Clip,
+            textAlign = TextAlign.Center,
+        )
     }
 }
 

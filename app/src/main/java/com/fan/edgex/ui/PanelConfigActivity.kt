@@ -17,6 +17,8 @@ import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import com.fan.edgex.R
 import com.fan.edgex.config.AppConfig
+import com.fan.edgex.config.MultiActionStore
+import com.fan.edgex.config.configPrefs
 import com.fan.edgex.config.getConfigString
 import com.fan.edgex.config.putConfig
 
@@ -193,15 +195,16 @@ class PanelConfigActivity : AppCompatActivity() {
             val savedLabel = getConfigString("${slot.prefKey}_label", getString(R.string.action_none))
             val label = displayTitleForAction(action, savedLabel)
             slot.subtitle.text = label
-            val usesAppIcon = action.startsWith("launch_app:") || action.startsWith("app_shortcut:")
-            val iconSize = if (usesAppIcon) 34 else 24
+            val customDrawable = loadCustomDrawable(action)
+            val usesFullColorIcon = customDrawable != null
+            val iconSize = if (usesFullColorIcon) 34 else 24
             slot.icon.layoutParams = FrameLayout.LayoutParams(
                 (iconSize * resources.displayMetrics.density).toInt(),
                 (iconSize * resources.displayMetrics.density).toInt(),
                 Gravity.CENTER,
             )
-            slot.icon.setImageDrawable(drawableForAction(action))
-            if (usesAppIcon) {
+            slot.icon.setImageDrawable(customDrawable ?: resources.getDrawable(iconForAction(action), theme))
+            if (usesFullColorIcon) {
                 slot.icon.clearColorFilter()
             } else {
                 slot.icon.setColorFilter(resources.getColor(R.color.ui_icon_tint, theme))
@@ -234,7 +237,7 @@ class PanelConfigActivity : AppCompatActivity() {
         else -> arrayOf(AppConfig.CUSTOM_PANEL_ACTION, AppConfig.PIE_ACTION, "sub_gesture")
     }
 
-    private fun drawableForAction(action: String): android.graphics.drawable.Drawable? {
+    private fun loadCustomDrawable(action: String): Drawable? {
         if (action.startsWith("launch_app:")) {
             val packageName = action.removePrefix("launch_app:")
             val appIcon = runCatching {
@@ -249,7 +252,14 @@ class PanelConfigActivity : AppCompatActivity() {
             }.getOrNull()
             if (appIcon != null) return appIcon.foregroundOrSelf()
         }
-        return resources.getDrawable(iconForAction(action), theme)
+        MultiActionStore.extractId(action)?.let { id ->
+            val iconRef = MultiActionStore.get(configPrefs(), id)?.iconRef.orEmpty()
+            if (iconRef.isNotEmpty()) {
+                val customIcon = MultiActionIconUtils.resolveDrawable(this, iconRef)
+                if (customIcon != null) return customIcon.foregroundOrSelf()
+            }
+        }
+        return null
     }
 
     private fun displayTitleForAction(action: String, savedLabel: String): String {

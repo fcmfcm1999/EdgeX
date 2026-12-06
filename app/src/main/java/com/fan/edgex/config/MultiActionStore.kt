@@ -23,11 +23,26 @@ data class MultiAction(
 object MultiActionStore {
     private const val KEY_INDEX = "multi_actions_index"
     private const val TEMP_STEP_KEY = "_edit_step_tmp"
+    const val ACTION_PREFIX = "multi_action:"
 
     fun generateId(): String =
         SimpleDateFormat("yyyy-MM-dd_HHmmss", Locale.US).format(Date())
 
-    fun actionCode(id: String) = "multi_action:$id"
+    fun actionCode(id: String) = "$ACTION_PREFIX$id"
+
+    fun extractId(actionCode: String): String? =
+        actionCode.takeIf { it.startsWith(ACTION_PREFIX) }
+            ?.removePrefix(ACTION_PREFIX)
+            ?.trim()
+            ?.takeIf { it.isNotEmpty() }
+
+    fun nameKey(id: String) = "multi_action_${id}_name"
+
+    fun stepsKey(id: String) = "multi_action_${id}_steps"
+
+    fun iconKey(id: String) = "multi_action_${id}_icon"
+
+    fun iconDataKey(id: String) = "multi_action_${id}_icon_data"
 
     fun tempStepKey() = TEMP_STEP_KEY
 
@@ -40,9 +55,9 @@ object MultiActionStore {
     fun get(prefs: SharedPreferences, id: String): MultiAction? = load(prefs, id)
 
     private fun load(prefs: SharedPreferences, id: String): MultiAction? {
-        val name = prefs.getString("multi_action_${id}_name", null) ?: return null
-        val stepsJson = prefs.getString("multi_action_${id}_steps", null) ?: "[]"
-        val iconRef = prefs.getString("multi_action_${id}_icon", "") ?: ""
+        val name = prefs.getString(nameKey(id), null) ?: return null
+        val stepsJson = prefs.getString(stepsKey(id), null) ?: "[]"
+        val iconRef = prefs.getString(iconKey(id), "") ?: ""
         return MultiAction(id, name, parseSteps(stepsJson).toMutableList(), iconRef)
     }
 
@@ -50,12 +65,15 @@ object MultiActionStore {
         val existing = prefs.getString(KEY_INDEX, "")
             ?.split(",")?.filter { it.isNotBlank() }?.toMutableList() ?: mutableListOf()
         if (multiAction.id !in existing) existing.add(multiAction.id)
-        prefs.edit()
-            .putString(KEY_INDEX, existing.joinToString(","))
-            .putString("multi_action_${multiAction.id}_name", multiAction.name)
-            .putString("multi_action_${multiAction.id}_steps", serializeSteps(multiAction.steps))
-            .putString("multi_action_${multiAction.id}_icon", multiAction.iconRef)
-            .commit()
+        prefs.edit().apply {
+            putString(KEY_INDEX, existing.joinToString(","))
+            putString(nameKey(multiAction.id), multiAction.name)
+            putString(stepsKey(multiAction.id), serializeSteps(multiAction.steps))
+            putString(iconKey(multiAction.id), multiAction.iconRef)
+            if (MultiActionIconCodec.extractCustomFilename(multiAction.iconRef) == null) {
+                remove(iconDataKey(multiAction.id))
+            }
+        }.commit()
     }
 
     fun delete(prefs: SharedPreferences, id: String) {
@@ -63,9 +81,10 @@ object MultiActionStore {
             ?.split(",")?.filter { it.isNotBlank() && it != id } ?: emptyList()
         prefs.edit()
             .putString(KEY_INDEX, existing.joinToString(","))
-            .remove("multi_action_${id}_name")
-            .remove("multi_action_${id}_steps")
-            .remove("multi_action_${id}_icon")
+            .remove(nameKey(id))
+            .remove(stepsKey(id))
+            .remove(iconKey(id))
+            .remove(iconDataKey(id))
             .commit()
     }
 

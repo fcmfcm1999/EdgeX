@@ -28,6 +28,7 @@ import com.fan.edgex.IShellExecutor
 import com.fan.edgex.R
 import com.fan.edgex.config.ActionFlowStore
 import com.fan.edgex.config.AppConfig
+import com.fan.edgex.config.MultiActionStore
 import com.fan.edgex.config.ThemeColorResolver
 import com.fan.edgex.config.HookConfigSnapshot
 import com.fan.edgex.config.ConditionStore
@@ -525,7 +526,7 @@ internal class GestureActionDispatcher(
                 val action = resolveConfig(AppConfig.pieSlot(edge, ring, slot))
                 if (action.isEmpty() || action == "none") null
                 else {
-                    val label = resolveConfig(AppConfig.pieSlotLabel(edge, ring, slot)).ifEmpty { pieActionToLabel(action) }
+                    val label = resolvePieSlotLabel(edge, ring, slot, action)
                     val icon = loadActionIcon(context, action)
                     val isFrozen = isLaunchAppFrozen(context, action)
                     PieView.Slot(label, action, icon, isFrozen)
@@ -534,6 +535,16 @@ internal class GestureActionDispatcher(
         }
         if (rings.all { it.slots.isEmpty() }) return
         PieManager.show(context, anchorX, anchorY, edge, rings, resolvePieColor(), resolvePieSizeScale())
+    }
+
+    internal fun resolvePieSlotLabel(edge: String, ring: Int, slot: Int, action: String): String {
+        val multiActionId = MultiActionStore.extractId(action)
+        if (multiActionId != null) {
+            val liveName = resolveConfig(MultiActionStore.nameKey(multiActionId)).trim()
+            if (liveName.isNotEmpty()) return liveName
+        }
+        return resolveConfig(AppConfig.pieSlotLabel(edge, ring, slot))
+            .ifEmpty { pieActionToLabel(action) }
     }
 
     private fun isLaunchAppFrozen(context: Context, action: String): Boolean {
@@ -556,6 +567,10 @@ internal class GestureActionDispatcher(
         if (action.startsWith("launch_app:")) {
             val pkg = action.substringAfter("launch_app:")
             try { return context.packageManager.getApplicationIcon(pkg).mutate() } catch (_: Exception) {}
+        }
+        val multiActionId = MultiActionStore.extractId(action)
+        if (multiActionId != null) {
+            return HookMultiActionIconLoader.load(context, multiActionId, resolveConfig)
         }
         val resId = actionToIconRes(action)
         if (resId == 0) return null
@@ -647,6 +662,14 @@ internal class GestureActionDispatcher(
         action.startsWith("shell:")   -> "Shell"
         action.startsWith("launch_app:") -> "Launch"
         action.startsWith("app_shortcut:") -> "Shortcut"
+        action.startsWith(MultiActionStore.ACTION_PREFIX) -> {
+            val id = MultiActionStore.extractId(action)
+            if (id != null) {
+                resolveConfig(MultiActionStore.nameKey(id)).trim().ifEmpty { "Multi" }
+            } else {
+                "Multi"
+            }
+        }
         action == "toggle_flashlight" -> "Flashlight"
         action == "toggle_wifi"       -> "Wi-Fi"
         action == "toggle_mobile_data" -> "Data"

@@ -23,7 +23,9 @@ import android.widget.TextView
 import com.fan.edgex.R
 import com.fan.edgex.config.ActionFlowStore
 import com.fan.edgex.config.AppConfig
+import com.fan.edgex.config.MultiActionStore
 import com.fan.edgex.config.ThemeColorResolver
+import com.fan.edgex.hook.HookMultiActionIconLoader
 import com.fan.edgex.hook.ModuleRes
 
 object PanelOverlayManager {
@@ -313,19 +315,25 @@ private class PanelOverlayWindow(
                 animateOut { dispatchAction(item.action) }
             }
         }
+        val customDrawable = loadCustomDrawable(item.action)
+        val isFullColorIcon = customDrawable != null
+        val iconBoxSize = if (showText) (42 * dp).toInt() else (48 * dp).toInt()
         val iconSize = when {
-            item.action.usesAppIcon() && showText -> (42 * dp).toInt()
-            item.action.usesAppIcon() -> (48 * dp).toInt()
+            isFullColorIcon && showText -> (42 * dp).toInt()
+            isFullColorIcon -> (48 * dp).toInt()
             showText -> (30 * dp).toInt()
             else -> (34 * dp).toInt()
         }
-        container.addView(ImageView(context).apply {
-            val icon = drawableForAction(item.action)
-            setImageDrawable(icon)
-            if (!item.action.usesAppIcon()) {
-                setColorFilter(Color.WHITE)
-            }
-        }, LinearLayout.LayoutParams(iconSize, iconSize))
+        val iconSlot = FrameLayout(context).apply {
+            addView(ImageView(context).apply {
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                setImageDrawable(customDrawable ?: ModuleRes.getDrawable(iconForAction(item.action))?.mutate())
+                if (!isFullColorIcon) {
+                    setColorFilter(Color.WHITE)
+                }
+            }, FrameLayout.LayoutParams(iconSize, iconSize, Gravity.CENTER))
+        }
+        container.addView(iconSlot, LinearLayout.LayoutParams(iconBoxSize, iconBoxSize))
         if (showText) {
             container.addView(TextView(context).apply {
                 text = item.title
@@ -406,7 +414,7 @@ private class PanelOverlayWindow(
         else -> action
     }
 
-    private fun drawableForAction(action: String): Drawable? {
+    private fun loadCustomDrawable(action: String): Drawable? {
         if (action.startsWith("launch_app:")) {
             val packageName = action.removePrefix("launch_app:")
             val appIcon = runCatching {
@@ -421,7 +429,10 @@ private class PanelOverlayWindow(
             }.getOrNull()
             if (appIcon != null) return appIcon.foregroundOrSelf()
         }
-        return ModuleRes.getDrawable(iconForAction(action))?.mutate()
+        MultiActionStore.extractId(action)?.let { id ->
+            return HookMultiActionIconLoader.load(context, id, resolveConfig)?.foregroundOrSelf()
+        }
+        return null
     }
 
     private fun displayTitleForAction(action: String, savedTitle: String): String {
@@ -441,6 +452,11 @@ private class PanelOverlayWindow(
             ) ?: appLabel(action.removePrefix("app_shortcut:").substringBefore(":"))
                 ?: shortTitle(action)
             action.startsWith("shell:") -> shellCommandTitle(action, title)
+            action.startsWith(MultiActionStore.ACTION_PREFIX) -> {
+                val id = MultiActionStore.extractId(action)
+                val liveName = id?.let { resolveConfig(MultiActionStore.nameKey(it)).trim() }.orEmpty()
+                liveName.ifEmpty { title.ifBlank { shortTitle(action) } }
+            }
             else -> title.ifBlank { shortTitle(action) }
         }
     }
@@ -473,9 +489,6 @@ private class PanelOverlayWindow(
         } else {
             mutate()
         }
-
-    private fun String.usesAppIcon(): Boolean =
-        startsWith("launch_app:") || startsWith("app_shortcut:")
 
     private fun iconForAction(action: String): Int = when {
         action == "back" -> R.drawable.ic_arrow_back
