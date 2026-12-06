@@ -51,6 +51,7 @@ import com.fan.edgex.ui.compose.screens.ThemeScreen
 import com.fan.edgex.ui.compose.theme.EdgeXAccent
 import com.fan.edgex.ui.compose.theme.EdgeXTheme
 import com.fan.edgex.ui.compose.theme.LocalEdgeXColors
+import com.fan.edgex.utils.LauncherIconController
 import com.fan.edgex.utils.UpdateChecker
 import com.fan.edgex.utils.UpdateNotificationManager
 import kotlinx.coroutines.delay
@@ -78,6 +79,7 @@ data class HomeUiState(
     val haptic: Boolean,
     val hapticType: String,
     val gestureExecuteOnRelease: Boolean,
+    val hideLauncherIcon: Boolean,
     val keysEnabled: Boolean,
     val edgeLighting: Boolean,
     val moduleActive: Boolean,
@@ -214,6 +216,11 @@ fun EdgeXApp(
                                 context.putConfig(AppConfig.GESTURE_EXECUTE_ON_RELEASE, it)
                                 refresh()
                             },
+                            setHideLauncherIcon = { hidden ->
+                                context.putConfig(AppConfig.HIDE_LAUNCHER_ICON, hidden)
+                                LauncherIconController.setHidden(context, hidden)
+                                refresh()
+                            },
                         ),
                     )
                     EdgeXRoute.Gestures -> GesturesScreen(
@@ -312,6 +319,7 @@ private fun Context.readHomeUiState(): HomeUiState =
             AppConfig.HAPTIC_FEEDBACK_TYPE_CLICK,
         ),
         gestureExecuteOnRelease = getConfigBool(AppConfig.GESTURE_EXECUTE_ON_RELEASE),
+        hideLauncherIcon = LauncherIconController.isHidden(this),
         keysEnabled = getConfigBool(AppConfig.KEYS_ENABLED),
         edgeLighting = getConfigBool(AppConfig.EDGE_LIGHTING_ENABLED, default = true),
         moduleActive = ModuleActivationState.isActive(this),

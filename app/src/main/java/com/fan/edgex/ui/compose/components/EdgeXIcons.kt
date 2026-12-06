@@ -56,6 +56,7 @@ object EdgeXIcons {
     @DrawableRes val SideBarRight = R.drawable.ic_side_bar_right
     @DrawableRes val Settings = R.drawable.ic_settings
     @DrawableRes val DeveloperMode = R.drawable.ic_developer_mode
+    @DrawableRes val VisibilityOff = R.drawable.ic_visibility_off
     @DrawableRes val About = R.drawable.ic_about
     @DrawableRes val Person = R.drawable.ic_person
     @DrawableRes val EdgeLighting = R.drawable.ic_edge_lighting

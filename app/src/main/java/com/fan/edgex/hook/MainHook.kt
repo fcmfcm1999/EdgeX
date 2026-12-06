@@ -45,6 +45,7 @@ class MainHook : IXposedHookLoadPackage, IXposedHookZygoteInit {
         when (lpparam.packageName) {
             "android" -> {
                 PremiumPluginLoader.tryLoad()
+                LauncherIconHideHook.install(lpparam.classLoader)
                 hookInputManager(lpparam)
             }
         }

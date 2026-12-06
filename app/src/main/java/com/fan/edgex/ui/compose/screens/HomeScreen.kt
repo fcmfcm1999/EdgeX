@@ -72,6 +72,7 @@ data class HomeCallbacks(
     val setHaptic: (Boolean) -> Unit,
     val setHapticType: (String) -> Unit,
     val setGestureExecuteOnRelease: (Boolean) -> Unit,
+    val setHideLauncherIcon: (Boolean) -> Unit,
 )
 
 private data class HapticFeedbackType(
@@ -402,6 +403,15 @@ private fun AdvancedSettings(state: HomeUiState, callbacks: HomeCallbacks) {
             checked = state.gestureExecuteOnRelease,
             onCheckedChange = callbacks.setGestureExecuteOnRelease,
             icon = EdgeXIcons.Gesture,
+        )
+        EdgeXDivider()
+        EdgeXSwitchRow(
+            title = stringResource(R.string.menu_hide_launcher_icon),
+            subtitle = stringResource(R.string.menu_hide_launcher_icon_desc),
+            checked = state.hideLauncherIcon,
+            onCheckedChange = callbacks.setHideLauncherIcon,
+            icon = EdgeXIcons.VisibilityOff,
+            modifier = Modifier.testTag("home_switch_hide_launcher_icon"),
         )
     }
 }
