@@ -134,11 +134,13 @@ class PieView(context: Context) : View(context) {
     private var animFraction = 0f
     private var animator: ValueAnimator? = null
 
-    init {
-        setLayerType(LAYER_TYPE_SOFTWARE, null)
-    }
-
     fun isAnimationComplete() = animFraction >= 1.0f
+
+    override fun onDetachedFromWindow() {
+        animator?.cancel()
+        animator = null
+        super.onDetachedFromWindow()
+    }
 
     fun animateIn() {
         animator?.cancel()
