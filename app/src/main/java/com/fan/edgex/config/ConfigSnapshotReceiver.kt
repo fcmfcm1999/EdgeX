@@ -4,6 +4,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import com.fan.edgex.service.UpdateCheckJobService
+import com.fan.edgex.utils.LauncherIconController
 import com.fan.edgex.utils.UpdateNotificationManager
 
 class ConfigSnapshotReceiver : BroadcastReceiver() {
@@ -15,6 +16,7 @@ class ConfigSnapshotReceiver : BroadcastReceiver() {
             }
             Intent.ACTION_MY_PACKAGE_REPLACED -> {
                 context.broadcastFullConfigSnapshot()
+                LauncherIconController.syncFromConfig(context)
                 UpdateCheckJobService.syncSchedule(context)
                 UpdateNotificationManager.cancelStaleAppNotification(context)
             }

@@ -16,6 +16,7 @@ import com.fan.edgex.config.broadcastFullConfigSnapshot
 import com.fan.edgex.config.syncRuntimeEnableFlagsFromConfiguredActions
 import com.fan.edgex.service.UpdateCheckJobService
 import com.fan.edgex.ui.compose.EdgeXApp
+import com.fan.edgex.utils.LauncherIconController
 import com.fan.edgex.utils.UpdateChecker
 import com.fan.edgex.utils.UpdateNotificationManager
 
@@ -38,6 +39,7 @@ class MainActivity : AppCompatActivity() {
         ModuleActivationState.requestRefresh(this)
         broadcastFullConfigSnapshot()
         FreezerBootstrap.ensureMigrated(this)
+        LauncherIconController.syncFromConfig(this)
         UpdateCheckJobService.syncSchedule(this)
         UpdateNotificationManager.cancelStaleAppNotification(this)
         requestNotificationPermissionOnceIfNeeded()
