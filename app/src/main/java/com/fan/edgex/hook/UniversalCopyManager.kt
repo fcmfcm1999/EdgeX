@@ -330,15 +330,7 @@ object UniversalCopyManager {
             }
 
             private fun resolveConnectionId(managerService: Any): Int {
-                val bridge = try {
-                    XposedHelpers.callMethod(managerService, "getInteractionBridge")
-                } catch (_: Throwable) {
-                    val lock = XposedHelpers.getObjectField(managerService, "mLock")
-                    synchronized(lock) {
-                        XposedHelpers.callMethod(managerService, "getInteractionBridgeLocked")
-                    }
-                }
-                return XposedHelpers.getIntField(bridge, "mConnectionId")
+                return AccessibilityBridgeResolver.resolveConnectionId(managerService)
             }
         }
     }

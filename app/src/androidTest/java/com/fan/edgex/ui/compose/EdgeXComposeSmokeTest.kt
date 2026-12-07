@@ -25,6 +25,7 @@ import com.fan.edgex.config.AppConfig
 import com.fan.edgex.config.ConditionStore
 import com.fan.edgex.config.configPrefs
 import com.fan.edgex.ui.MainActivity
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Before
@@ -38,17 +39,44 @@ class EdgeXComposeSmokeTest {
     private val appContext
         get() = InstrumentationRegistry.getInstrumentation().targetContext
 
+    private val touchedPrefKeys = listOf(
+        AppConfig.gestureAction("right_mid", "swipe_left"),
+        AppConfig.gestureActionLabel("right_mid", "swipe_left"),
+        AppConfig.UI_ACCENT,
+        AppConfig.UI_DARK_MODE,
+        AppConfig.CUSTOM_PANEL_COLOR,
+        AppConfig.SIDE_BAR_LEFT_COLOR,
+        AppConfig.SIDE_BAR_RIGHT_COLOR,
+    )
+
+    private var savedUiTestPrefs: Map<String, Any?> = emptyMap()
+
     @Before
     fun clearUiTestPrefs() {
-        appContext.configPrefs().edit()
-            .remove(AppConfig.gestureAction("right_mid", "swipe_left"))
-            .remove(AppConfig.gestureActionLabel("right_mid", "swipe_left"))
-            .remove(AppConfig.UI_ACCENT)
-            .remove(AppConfig.UI_DARK_MODE)
-            .remove(AppConfig.CUSTOM_PANEL_COLOR)
-            .remove(AppConfig.SIDE_BAR_LEFT_COLOR)
-            .remove(AppConfig.SIDE_BAR_RIGHT_COLOR)
-            .commit()
+        val prefs = appContext.configPrefs()
+        val all = prefs.all
+        savedUiTestPrefs = touchedPrefKeys.associateWith { key -> all[key] }
+        prefs.edit().apply {
+            touchedPrefKeys.forEach(::remove)
+        }.commit()
+    }
+
+    @After
+    fun restoreUiTestPrefs() {
+        val prefs = appContext.configPrefs()
+        prefs.edit().apply {
+            touchedPrefKeys.forEach { key ->
+                when (val original = savedUiTestPrefs[key]) {
+                    null -> remove(key)
+                    is String -> putString(key, original)
+                    is Boolean -> putBoolean(key, original)
+                    is Int -> putInt(key, original)
+                    is Long -> putLong(key, original)
+                    is Float -> putFloat(key, original)
+                    else -> putString(key, original.toString())
+                }
+            }
+        }.commit()
     }
 
     @Test
