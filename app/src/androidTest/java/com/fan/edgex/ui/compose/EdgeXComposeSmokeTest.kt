@@ -84,12 +84,23 @@ class EdgeXComposeSmokeTest {
         composeRule.onNodeWithText("EdgeX").assertIsDisplayed()
         composeRule.onNodeWithText(appContext.getString(R.string.compose_home_hero_title)).assertIsDisplayed()
         composeRule.onNodeWithText(appContext.getString(R.string.header_pie_settings)).assertIsDisplayed()
+        composeRule.onNodeWithTag("home_config_backup").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText(appContext.getString(R.string.menu_config_backup)).assertIsDisplayed()
         composeRule.onNodeWithText(appContext.getString(R.string.compose_about_support_author)).performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("home_about_guide").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText(appContext.getString(R.string.compose_about_guide)).assertIsDisplayed()
         composeRule.onNodeWithTag("home_about_detail").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText(appContext.getString(R.string.compose_about_app)).assertIsDisplayed()
         composeRule.onNodeWithText("v${BuildConfig.VERSION_NAME}").assertIsDisplayed()
+    }
+
+    @Test
+    fun configBackupItemOpensExportAndImportSheet() {
+        composeRule.onNodeWithTag("home_config_backup").performScrollTo().performClick()
+        composeRule.onNodeWithTag("sheet_export_config").assertIsDisplayed()
+        composeRule.onNodeWithText(appContext.getString(R.string.menu_export_config)).assertIsDisplayed()
+        composeRule.onNodeWithTag("sheet_import_config").assertIsDisplayed()
+        composeRule.onNodeWithText(appContext.getString(R.string.menu_import_config)).assertIsDisplayed()
     }
 
     @Test

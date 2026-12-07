@@ -57,6 +57,8 @@ object EdgeXIcons {
     @DrawableRes val Settings = R.drawable.ic_settings
     @DrawableRes val DeveloperMode = R.drawable.ic_developer_mode
     @DrawableRes val VisibilityOff = R.drawable.ic_visibility_off
+    @DrawableRes val ExportConfig = R.drawable.ic_export_config
+    @DrawableRes val ImportConfig = R.drawable.ic_import_config
     @DrawableRes val About = R.drawable.ic_about
     @DrawableRes val Person = R.drawable.ic_person
     @DrawableRes val EdgeLighting = R.drawable.ic_edge_lighting
