@@ -28,7 +28,6 @@ import android.widget.Toast
 import com.fan.edgex.R
 import com.fan.edgex.config.AppConfig
 import com.fan.edgex.config.HookConfigSnapshot
-import de.robv.android.xposed.XposedBridge
 import java.lang.ref.WeakReference
 
 /**
@@ -64,7 +63,7 @@ object TextSelectionOverlay {
                 val selectable = blocks.map { SelectableBlock(it.text, Rect(it.bounds)) }
                 addOverlay(context, selectable)
             } catch (t: Throwable) {
-                XposedBridge.log("$TAG: TextSelectionOverlay show failed: ${t.message}")
+                HookBridge.log("$TAG: TextSelectionOverlay show failed: ${t.message}")
             }
         }
     }
@@ -84,7 +83,7 @@ object TextSelectionOverlay {
             wm.removeViewImmediate(overlay)
             currentOverlay = null
         } catch (t: Throwable) {
-            XposedBridge.log("$TAG: TextSelectionOverlay dismiss failed, retrying: ${t.message}")
+            HookBridge.log("$TAG: TextSelectionOverlay dismiss failed, retrying: ${t.message}")
             handler.postDelayed({ dismiss() }, 500)
         }
     }
@@ -299,7 +298,7 @@ object TextSelectionOverlay {
             val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return
             cm.setPrimaryClip(ClipData.newPlainText("EdgeX", text))
         } catch (t: Throwable) {
-            XposedBridge.log("$TAG: Clipboard copy failed: ${t.message}")
+            HookBridge.log("$TAG: Clipboard copy failed: ${t.message}")
         }
     }
 

@@ -12,7 +12,6 @@ import com.fan.edgex.IKeystoreVerifier
 import com.fan.edgex.premium.IPremiumPlugin
 import com.fan.edgex.premium.PremiumInstall
 import dalvik.system.DexClassLoader
-import de.robv.android.xposed.XposedBridge
 import java.io.File
 import java.security.KeyFactory
 import java.security.SecureRandom
@@ -92,13 +91,13 @@ object PremiumPluginLoader {
                 "plugin installation verification failed"
             }
             pendingPlugin = instance
-            XposedBridge.log("EdgeX: premium plugin verified and loaded, pending device binding")
+            HookBridge.log("EdgeX: premium plugin verified and loaded, pending device binding")
         }.onFailure {
             pendingPlugin = null
             storedPubKeyBytes = null
             disabledForProcess = true
             markBad(dex, meta)
-            XposedBridge.log("EdgeX: premium plugin load failed: ${it.message}")
+            HookBridge.log("EdgeX: premium plugin load failed: ${it.message}")
         }
     }
 
@@ -119,25 +118,25 @@ object PremiumPluginLoader {
                 .firstOrNull { it.startsWith("sha256=") }
                 ?.substringAfter("=")?.trim()?.take(8) ?: "?"
             val cl = pending.javaClass.classLoader
-            XposedBridge.log("EdgeX: verifyDeviceBinding dex=$metaHash cl=${cl?.javaClass?.simpleName}")
+            HookBridge.log("EdgeX: verifyDeviceBinding dex=$metaHash cl=${cl?.javaClass?.simpleName}")
             val intrinsicsOk = runCatching {
                 cl?.loadClass("kotlin.jvm.internal.Intrinsics"); true
             }.getOrDefault(false)
-            XposedBridge.log("EdgeX: Intrinsics via plugin CL: $intrinsicsOk")
+            HookBridge.log("EdgeX: Intrinsics via plugin CL: $intrinsicsOk")
         }
 
         runCatching {
             require(storedPubKeyBytes != null) {
                 "missing verified device pubkey"
             }
-            XposedBridge.log("EdgeX: host binding verified, scheduling keystore challenge")
+            HookBridge.log("EdgeX: host binding verified, scheduling keystore challenge")
             scheduleChallenge(context)
         }.onFailure {
             pendingPlugin = null
             storedPubKeyBytes = null
             disabledForProcess = true
             markBad(dex, meta)
-            XposedBridge.log("EdgeX: premium device binding failed (${it.javaClass.simpleName}): ${it.message}")
+            HookBridge.log("EdgeX: premium device binding failed (${it.javaClass.simpleName}): ${it.message}")
         }
     }
 
@@ -145,7 +144,7 @@ object PremiumPluginLoader {
         plugin = null
         pendingPlugin = null
         disabledForProcess = true
-        XposedBridge.log("EdgeX: premium plugin disabled for current process: ${cause.message}")
+        HookBridge.log("EdgeX: premium plugin disabled for current process: ${cause.message}")
     }
 
     /**
@@ -160,7 +159,7 @@ object PremiumPluginLoader {
 
     fun retryChallengeIfNeeded(context: Context) {
         if (plugin != null || pendingPlugin == null || disabledForProcess) return
-        XposedBridge.log("EdgeX: retrying keystore challenge from broadcast trigger")
+        HookBridge.log("EdgeX: retrying keystore challenge from broadcast trigger")
         attemptChallenge(context)
     }
 
@@ -185,7 +184,7 @@ object PremiumPluginLoader {
 
                 val pubKeyBytes = storedPubKeyBytes
                 val success = if (pubKeyBytes == null) {
-                    XposedBridge.log("EdgeX: challenge aborted — no stored pubkey")
+                    HookBridge.log("EdgeX: challenge aborted — no stored pubkey")
                     false
                 } else {
                     runCatching {
@@ -194,7 +193,7 @@ object PremiumPluginLoader {
                         val sig = verifier.sign(challenge) ?: error("null response from verifier")
                         verifyEcSig(challenge, sig, pubKeyBytes)
                     }.onFailure {
-                        XposedBridge.log("EdgeX: keystore challenge error: ${it.message}")
+                        HookBridge.log("EdgeX: keystore challenge error: ${it.message}")
                     }.getOrDefault(false)
                 }
 
@@ -203,12 +202,12 @@ object PremiumPluginLoader {
                 if (success) {
                     plugin = pendingPlugin
                     pendingPlugin = null
-                    XposedBridge.log("EdgeX: keystore challenge passed — premium active")
+                    HookBridge.log("EdgeX: keystore challenge passed — premium active")
                 } else {
                     pendingPlugin = null
                     disabledForProcess = true
                     markBad(File(PremiumInstall.DEX_PATH), File(PremiumInstall.META_PATH))
-                    XposedBridge.log("EdgeX: keystore challenge failed — premium disabled")
+                    HookBridge.log("EdgeX: keystore challenge failed — premium disabled")
                 }
             }
 
@@ -229,10 +228,10 @@ object PremiumPluginLoader {
             activeConnection = null
             challengeAttempt++
             if (challengeAttempt < MAX_ATTEMPTS) {
-                XposedBridge.log("EdgeX: KeystoreVerifierService bind failed (attempt $challengeAttempt/$MAX_ATTEMPTS), retrying")
+                HookBridge.log("EdgeX: KeystoreVerifierService bind failed (attempt $challengeAttempt/$MAX_ATTEMPTS), retrying")
                 handler.postDelayed({ attemptChallenge(context) }, RETRY_DELAY_MS)
             } else {
-                XposedBridge.log("EdgeX: keystore challenge exhausted retries — premium remains inactive")
+                HookBridge.log("EdgeX: keystore challenge exhausted retries — premium remains inactive")
             }
         }
     }
@@ -254,7 +253,7 @@ object PremiumPluginLoader {
             if (dex.exists()) dex.renameTo(File(dex.parentFile, dex.name + suffix))
             if (meta.exists()) meta.renameTo(File(meta.parentFile, meta.name + suffix))
         }.onFailure {
-            XposedBridge.log("EdgeX: failed to mark premium dex bad: ${it.message}")
+            HookBridge.log("EdgeX: failed to mark premium dex bad: ${it.message}")
         }
     }
 

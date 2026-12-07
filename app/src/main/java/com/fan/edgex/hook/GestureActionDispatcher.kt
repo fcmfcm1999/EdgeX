@@ -38,8 +38,6 @@ import com.fan.edgex.overlay.PanelOverlayManager
 import com.fan.edgex.overlay.PieManager
 import com.fan.edgex.overlay.PieView
 import com.fan.edgex.overlay.QuickSettingsPanelManager
-import de.robv.android.xposed.XposedBridge
-import de.robv.android.xposed.XposedHelpers
 
 internal class GestureActionDispatcher(
     private val resolveConfig: (String) -> String,
@@ -468,7 +466,7 @@ internal class GestureActionDispatcher(
                     log("queued action '$failedAction' failed: ${t.message}")
                 },
                 log = { msg ->
-                    XposedBridge.log("EdgeX: $msg")
+                    HookBridge.log("EdgeX: $msg")
                 },
             )
             actionQueueCoordinator = coordinator
@@ -745,7 +743,7 @@ internal class GestureActionDispatcher(
             if (tasks.isNullOrEmpty()) return
             val pkg = tasks[0].topActivity?.packageName ?: return
             if (pkg == context.packageName) return
-            XposedHelpers.callMethod(activityManager, "forceStopPackage", pkg)
+            ReflectHelper.callMethod(activityManager, "forceStopPackage", pkg)
         } catch (e: Exception) {
             log("killForegroundApp failed: ${e.message}")
         }
@@ -880,13 +878,13 @@ internal class GestureActionDispatcher(
 
     private fun currentUserHandle(): UserHandle {
         val currentUserId = runCatching {
-            XposedHelpers.callStaticMethod(
+            ReflectHelper.callStaticMethod(
                 android.app.ActivityManager::class.java,
                 "getCurrentUser",
             ) as Int
         }.getOrDefault(0)
         return runCatching {
-            XposedHelpers.callStaticMethod(UserHandle::class.java, "of", currentUserId) as UserHandle
+            ReflectHelper.callStaticMethod(UserHandle::class.java, "of", currentUserId) as UserHandle
         }.getOrDefault(android.os.Process.myUserHandle())
     }
 
@@ -923,7 +921,7 @@ internal class GestureActionDispatcher(
                                 )
                                 success = true
                             } catch (e: Exception) {
-                                XposedBridge.log("EdgeX: PM API freeze FAILED for $pkg: ${e.message}")
+                                HookBridge.log("EdgeX: PM API freeze FAILED for $pkg: ${e.message}")
                             }
                             if (success) count++
                         }
@@ -950,7 +948,7 @@ internal class GestureActionDispatcher(
             val activityManager = context.getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager
             val activityTaskManager = getActivityTaskManagerService()
             @Suppress("DEPRECATION")
-            val recentTasks = XposedHelpers.callMethod(
+            val recentTasks = ReflectHelper.callMethod(
                 activityManager, "getRecentTasks",
                 100, android.app.ActivityManager.RECENT_IGNORE_UNAVAILABLE,
             ) as List<*>
@@ -960,7 +958,7 @@ internal class GestureActionDispatcher(
                 try {
                     val taskId = getRecentTaskId(task)
                     if (taskId < 0) continue
-                    val removed = XposedHelpers.callMethod(activityTaskManager, "removeTask", taskId) as? Boolean
+                    val removed = ReflectHelper.callMethod(activityTaskManager, "removeTask", taskId) as? Boolean
                     if (removed != false) count++
                 } catch (t: Throwable) {
                     log("removeTask failed: ${t.message}")
@@ -976,36 +974,36 @@ internal class GestureActionDispatcher(
 
     private fun getActivityTaskManagerService(): Any {
         try {
-            val activityTaskManager = XposedHelpers.findClass(
+            val activityTaskManager = ReflectHelper.findClass(
                 "android.app.ActivityTaskManager",
                 ClassLoader.getSystemClassLoader(),
             )
-            val service = XposedHelpers.callStaticMethod(activityTaskManager, "getService")
+            val service = ReflectHelper.callStaticMethod(activityTaskManager, "getService")
             if (service != null) return service
         } catch (t: Throwable) {
             log("ActivityTaskManager.getService failed: ${t.message}")
         }
 
         try {
-            val service = XposedHelpers.callStaticMethod(android.app.ActivityManager::class.java, "getTaskService")
+            val service = ReflectHelper.callStaticMethod(android.app.ActivityManager::class.java, "getTaskService")
             if (service != null) return service
         } catch (t: Throwable) {
             log("ActivityManager.getTaskService failed: ${t.message}")
         }
 
-        val serviceManager = XposedHelpers.findClass("android.os.ServiceManager", ClassLoader.getSystemClassLoader())
-        val binder = XposedHelpers.callStaticMethod(serviceManager, "getService", "activity_task")
-        val stub = XposedHelpers.findClass(
+        val serviceManager = ReflectHelper.findClass("android.os.ServiceManager", ClassLoader.getSystemClassLoader())
+        val binder = ReflectHelper.callStaticMethod(serviceManager, "getService", "activity_task")
+        val stub = ReflectHelper.findClass(
             "android.app.IActivityTaskManager.Stub",
             ClassLoader.getSystemClassLoader(),
         )
-        return XposedHelpers.callStaticMethod(stub, "asInterface", binder)
+        return ReflectHelper.callStaticMethod(stub, "asInterface", binder)!!
     }
 
     private fun getRecentTaskId(task: Any): Int {
         for (field in listOf("taskId", "persistentId", "id")) {
             try {
-                val id = XposedHelpers.getIntField(task, field)
+                val id = ReflectHelper.getIntField(task, field)
                 if (id >= 0) return id
             } catch (_: Throwable) {
             }

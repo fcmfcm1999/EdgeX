@@ -7,7 +7,6 @@ import android.net.NetworkCapabilities
 import android.os.SystemClock
 import com.fan.edgex.BuildConfig
 import com.fan.edgex.config.HookConfigSnapshot
-import de.robv.android.xposed.XposedBridge
 
 /**
  * Passive, zero-wakelock update check scheduler running inside system_server.
@@ -46,7 +45,7 @@ object UpdateCheckScheduler {
             }
             context.sendBroadcast(intent)
         }.onFailure {
-            XposedBridge.log("EdgeX: UpdateCheckScheduler broadcast failed: ${it.message}")
+            HookBridge.log("EdgeX: UpdateCheckScheduler broadcast failed: ${it.message}")
         }
     }
 

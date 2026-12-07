@@ -7,7 +7,6 @@ import android.os.PowerManager
 import android.view.KeyEvent
 import android.view.ViewConfiguration
 import com.fan.edgex.config.AppConfig
-import de.robv.android.xposed.XposedBridge
 import java.lang.reflect.Method
 
 internal enum class KeyWakeLockAction {
@@ -678,7 +677,7 @@ object KeyManager {
             )
         },
         uptimeMs = { android.os.SystemClock.uptimeMillis() },
-        log = { message -> XposedBridge.log("$TAG: $message") },
+        log = { message -> HookBridge.log("$TAG: $message") },
     )
 
     fun init(context: Context) {
@@ -777,7 +776,7 @@ object KeyManager {
                 return
             }
         } catch (t: Throwable) {
-            XposedBridge.log("$TAG: InputManager inject failed: ${t.message}")
+            HookBridge.log("$TAG: InputManager inject failed: ${t.message}")
         }
 
         try {
@@ -795,9 +794,9 @@ object KeyManager {
             injectMethod.invoke(global, event, 0)
             return
         } catch (t: Throwable) {
-            XposedBridge.log("$TAG: InputManagerGlobal inject failed: ${t.message}")
+            HookBridge.log("$TAG: InputManagerGlobal inject failed: ${t.message}")
         }
 
-        XposedBridge.log("$TAG: Failed to inject key event - no method worked")
+        HookBridge.log("$TAG: Failed to inject key event - no method worked")
     }
 }

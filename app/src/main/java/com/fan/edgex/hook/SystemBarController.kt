@@ -1,7 +1,5 @@
 package com.fan.edgex.hook
 
-import de.robv.android.xposed.XposedBridge
-import de.robv.android.xposed.XposedHelpers
 
 internal enum class SystemBarType(val displayPolicyField: String) {
     STATUS_BAR("mStatusBar"),
@@ -83,48 +81,48 @@ internal object SystemBarController {
                 invokeWindowVisibilityMethod(barWindow, methodName)
             }
             if (result != true) {
-                XposedBridge.log("$TAG: SystemBarController ${bar.displayPolicyField} not found")
+                HookBridge.log("$TAG: SystemBarController ${bar.displayPolicyField} not found")
             }
             result == true
         } catch (t: Throwable) {
-            XposedBridge.log("$TAG: SystemBarController failed to set ${bar.displayPolicyField} visible=$visible: ${t.message}")
+            HookBridge.log("$TAG: SystemBarController failed to set ${bar.displayPolicyField} visible=$visible: ${t.message}")
             false
         }
 
         private fun <T> withDisplayPolicyBarWindow(bar: SystemBarType, block: (Any) -> T?): T? {
             val wms = getWindowManagerService() ?: return null
-            val globalLock = XposedHelpers.getObjectField(wms, "mGlobalLock")
+            val globalLock = ReflectHelper.getObjectField(wms, "mGlobalLock") ?: return null
             synchronized(globalLock) {
-                val displayContent = XposedHelpers.callMethod(wms, "getDefaultDisplayContentLocked")
+                val displayContent = ReflectHelper.callMethod(wms, "getDefaultDisplayContentLocked")
                     ?: return null
-                val displayPolicy = XposedHelpers.callMethod(displayContent, "getDisplayPolicy")
+                val displayPolicy = ReflectHelper.callMethod(displayContent, "getDisplayPolicy")
                     ?: return null
-                val barWindow = XposedHelpers.getObjectField(displayPolicy, bar.displayPolicyField)
+                val barWindow = ReflectHelper.getObjectField(displayPolicy, bar.displayPolicyField)
                     ?: return null
                 return block(barWindow)
             }
         }
 
         private fun getWindowManagerService(): Any? {
-            val serviceManager = XposedHelpers.findClass(
+            val serviceManager = ReflectHelper.findClass(
                 "android.os.ServiceManager",
                 ClassLoader.getSystemClassLoader(),
             )
-            return XposedHelpers.callStaticMethod(serviceManager, "getService", "window")
+            return ReflectHelper.callStaticMethod(serviceManager, "getService", "window")
         }
 
         private fun readPolicyVisibility(barWindow: Any): Boolean? {
             try {
-                val result = XposedHelpers.callMethod(barWindow, "isVisibleByPolicy")
+                val result = ReflectHelper.callMethod(barWindow, "isVisibleByPolicy")
                 if (result is Boolean) return result
             } catch (_: Throwable) {
             }
             try {
-                return XposedHelpers.getBooleanField(barWindow, "mPolicyVisibilityAfterAnim")
+                return ReflectHelper.getBooleanField(barWindow, "mPolicyVisibilityAfterAnim")
             } catch (_: Throwable) {
             }
             try {
-                return XposedHelpers.getBooleanField(barWindow, "mPolicyVisibility")
+                return ReflectHelper.getBooleanField(barWindow, "mPolicyVisibility")
             } catch (_: Throwable) {
             }
             return null
@@ -132,15 +130,15 @@ internal object SystemBarController {
 
         private fun invokeWindowVisibilityMethod(barWindow: Any, methodName: String): Boolean {
             try {
-                XposedHelpers.callMethod(barWindow, methodName, true, true)
+                ReflectHelper.callMethod(barWindow, methodName, true, true)
                 return true
             } catch (_: NoSuchMethodError) {
-            } catch (_: XposedHelpers.InvocationTargetError) {
+            } catch (_: ReflectHelper.InvocationTargetError) {
                 throw IllegalStateException("InvocationTargetError calling $methodName(boolean, boolean)")
             }
 
             try {
-                XposedHelpers.callMethod(barWindow, methodName, true)
+                ReflectHelper.callMethod(barWindow, methodName, true)
                 return true
             } catch (_: NoSuchMethodError) {
             }

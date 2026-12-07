@@ -1,7 +1,7 @@
 package com.fan.edgex.overlay
 
 import android.content.Context
-import de.robv.android.xposed.XposedBridge
+import com.fan.edgex.hook.HookBridge
 
 object PieManager {
     private var activeWindow: PieWindow? = null
@@ -30,7 +30,7 @@ object PieManager {
                 activeWindow = null
             }
         } catch (t: Throwable) {
-            XposedBridge.log("EdgeX: PieManager.dismiss failed: ${t.message}")
+            HookBridge.log("EdgeX: PieManager.dismiss failed: ${t.message}")
             activeWindow = null
         }
     }

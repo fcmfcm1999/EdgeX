@@ -9,9 +9,6 @@ import android.os.Looper
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityManager
 import android.view.accessibility.AccessibilityNodeInfo
-import de.robv.android.xposed.XC_MethodHook
-import de.robv.android.xposed.XposedBridge
-import de.robv.android.xposed.XposedHelpers
 
 object UniversalCopyManager {
     private const val TAG = "EdgeX"
@@ -86,7 +83,7 @@ object UniversalCopyManager {
                     service = it
                 }
             } catch (t: Throwable) {
-                XposedBridge.log("$TAG: Universal copy init failed: ${t.message}")
+                HookBridge.log("$TAG: Universal copy init failed: ${t.message}")
                 null
             }
         }
@@ -94,27 +91,27 @@ object UniversalCopyManager {
 
     private fun hookClientState(classLoader: ClassLoader, className: String, methodName: String) {
         try {
-            val targetClass = XposedHelpers.findClass(className, classLoader)
+            val targetClass = ReflectHelper.findClass(className, classLoader)
             val hookedAny = targetClass.declaredMethods
                 .filter { it.name == methodName }
                 .map { method ->
                     runCatching {
-                        XposedBridge.hookMethod(method, object : XC_MethodHook() {
-                            override fun beforeHookedMethod(param: MethodHookParam) {
+                        HookBridge.hookMethod(method, object : MethodHookCallback {
+                            override fun before(ctx: HookContext) {
                                 if (!fakeAccessibilityEnabled) return
-                                for (index in param.args.indices) {
-                                    if (param.args[index] is Boolean) {
-                                        param.args[index] = true
+                                for (index in ctx.args.indices) {
+                                    if (ctx.args[index] is Boolean) {
+                                        ctx.args[index] = true
                                         break
                                     }
                                 }
                             }
 
-                            override fun afterHookedMethod(param: MethodHookParam) {
+                            override fun after(ctx: HookContext) {
                                 if (!fakeAccessibilityEnabled) return
-                                val result = param.result as? Int ?: return
+                                val result = ctx.result as? Int ?: return
                                 if ((result and STATE_ENABLED) == 0) {
-                                    param.result = result or STATE_ENABLED
+                                    ctx.result = result or STATE_ENABLED
                                 }
                             }
                         })
@@ -123,7 +120,7 @@ object UniversalCopyManager {
                 .any { it }
 
             if (hookedAny) {
-                XposedBridge.log("$TAG: Universal copy hooked $className#$methodName")
+                HookBridge.log("$TAG: Universal copy hooked $className#$methodName")
             }
         } catch (_: Throwable) {
         }
@@ -137,7 +134,7 @@ object UniversalCopyManager {
 
         init {
             val connectionId = resolveConnectionId(managerService)
-            XposedHelpers.setIntField(this, "mConnectionId", connectionId)
+            ReflectHelper.setIntField(this, "mConnectionId", connectionId)
             attachBaseContext(context)
         }
 
@@ -150,7 +147,7 @@ object UniversalCopyManager {
                 }
                 finishCollect(queryAllTexts(), false, onResult)
             } catch (t: Throwable) {
-                XposedBridge.log("$TAG: Universal copy failed: ${t.message}")
+                HookBridge.log("$TAG: Universal copy failed: ${t.message}")
                 onResult(CollectResult(CollectStatus.UNAVAILABLE))
             }
         }
@@ -166,7 +163,7 @@ object UniversalCopyManager {
                 }
                 runInjection(text, disableAfter = false, onComplete)
             } catch (t: Throwable) {
-                XposedBridge.log("$TAG: text injection failed: ${t.message}")
+                HookBridge.log("$TAG: text injection failed: ${t.message}")
                 onComplete(false)
             }
         }
@@ -220,7 +217,7 @@ object UniversalCopyManager {
                 node.performAction(AccessibilityNodeInfo.ACTION_SET_SELECTION, selArgs)
                 true
             } catch (t: Throwable) {
-                XposedBridge.log("$TAG: insertAtSelection failed: ${t.message}")
+                HookBridge.log("$TAG: insertAtSelection failed: ${t.message}")
                 false
             }
         }
@@ -252,7 +249,7 @@ object UniversalCopyManager {
                     result.items.isEmpty() -> CollectResult(CollectStatus.NO_TEXT)
                     else -> CollectResult(CollectStatus.FOUND, result.items)
                 }
-                XposedBridge.log("$TAG: Universal copy collected ${result.items.size} text blocks, status=${callbackResult.status}")
+                HookBridge.log("$TAG: Universal copy collected ${result.items.size} text blocks, status=${callbackResult.status}")
                 onResult(callbackResult)
             } finally {
                 if (disableAfter) {
@@ -278,30 +275,30 @@ object UniversalCopyManager {
             fakeAccessibilityEnabled = enabled
             updateUiAutomationFlags(enabled)
             try {
-                val currentUserState = XposedHelpers.callMethod(managerService, "getCurrentUserState")
-                XposedHelpers.callMethod(managerService, "scheduleUpdateClientsIfNeeded", currentUserState)
+                val currentUserState = ReflectHelper.callMethod(managerService, "getCurrentUserState")
+                ReflectHelper.callMethod(managerService, "scheduleUpdateClientsIfNeeded", currentUserState)
             } catch (_: Throwable) {
                 try {
-                    val lock = XposedHelpers.getObjectField(managerService, "mLock")
+                    val lock = ReflectHelper.getObjectField(managerService, "mLock")!!
                     synchronized(lock) {
                         val currentUserState =
-                            XposedHelpers.callMethod(managerService, "getCurrentUserStateLocked")
-                        XposedHelpers.callMethod(
+                            ReflectHelper.callMethod(managerService, "getCurrentUserStateLocked")
+                        ReflectHelper.callMethod(
                             managerService,
                             "scheduleUpdateClientsIfNeededLocked",
                             currentUserState
                         )
                     }
                 } catch (t: Throwable) {
-                    XposedBridge.log("$TAG: Universal copy state update failed: ${t.message}")
+                    HookBridge.log("$TAG: Universal copy state update failed: ${t.message}")
                 }
             }
         }
 
         private fun updateUiAutomationFlags(enabled: Boolean) {
             try {
-                val uiAutomationManager = XposedHelpers.getObjectField(managerService, "mUiAutomationManager")
-                val flagsField = XposedHelpers.findField(uiAutomationManager.javaClass, "mUiAutomationFlags")
+                val uiAutomationManager = ReflectHelper.getObjectField(managerService, "mUiAutomationManager") ?: return
+                val flagsField = ReflectHelper.findField(uiAutomationManager.javaClass, "mUiAutomationFlags")
                 val currentFlags = flagsField.getInt(uiAutomationManager)
                 val updatedFlags = if (enabled) {
                     currentFlags or 0x2
@@ -320,11 +317,11 @@ object UniversalCopyManager {
         companion object {
             private fun resolveManagerService(accessibilityManager: AccessibilityManager): Any {
                 return try {
-                    XposedHelpers.getObjectField(accessibilityManager, "mService")
+                    ReflectHelper.getObjectField(accessibilityManager, "mService")!!
                 } catch (_: Throwable) {
-                    val lock = XposedHelpers.getObjectField(accessibilityManager, "mLock")
+                    val lock = ReflectHelper.getObjectField(accessibilityManager, "mLock")!!
                     synchronized(lock) {
-                        XposedHelpers.callMethod(accessibilityManager, "getServiceLocked")
+                        ReflectHelper.callMethod(accessibilityManager, "getServiceLocked")!!
                     }
                 }
             }

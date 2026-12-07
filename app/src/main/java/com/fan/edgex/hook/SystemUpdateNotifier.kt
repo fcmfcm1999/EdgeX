@@ -15,7 +15,6 @@ import com.fan.edgex.BuildConfig
 import com.fan.edgex.R
 import com.fan.edgex.config.HookConfigSnapshot
 import com.fan.edgex.utils.UpdateChecker
-import de.robv.android.xposed.XposedBridge
 
 /**
  * Fallback update notification poster in system_server when the app process
@@ -111,7 +110,7 @@ object SystemUpdateNotifier {
 
             nm.notify(APP_NOTIFICATION_ID, builder.build())
         } catch (t: Throwable) {
-            XposedBridge.log("EdgeX: SystemUpdateNotifier.showAppUpdate failed: ${t.message}")
+            HookBridge.log("EdgeX: SystemUpdateNotifier.showAppUpdate failed: ${t.message}")
         }
     }
 
@@ -151,7 +150,7 @@ object SystemUpdateNotifier {
 
             nm.notify(DEX_NOTIFICATION_ID, notification)
         } catch (t: Throwable) {
-            XposedBridge.log("EdgeX: SystemUpdateNotifier.showDexUpdate failed: ${t.message}")
+            HookBridge.log("EdgeX: SystemUpdateNotifier.showDexUpdate failed: ${t.message}")
         }
     }
 
@@ -167,7 +166,7 @@ object SystemUpdateNotifier {
                 }
             }
         } catch (t: Throwable) {
-            XposedBridge.log("EdgeX: SystemUpdateNotifier.cancel failed: ${t.message}")
+            HookBridge.log("EdgeX: SystemUpdateNotifier.cancel failed: ${t.message}")
         }
     }
 

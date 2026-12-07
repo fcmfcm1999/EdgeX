@@ -149,7 +149,7 @@ private class QuickSettingsPanelWindow(
             rootView = null
             panelView = null
             controller.stop()
-            de.robv.android.xposed.XposedBridge.log("EdgeX: QuickSettingsPanel addView failed: ${t.message}")
+            com.fan.edgex.hook.HookBridge.log("EdgeX: QuickSettingsPanel addView failed: ${t.message}")
         }
     }
 

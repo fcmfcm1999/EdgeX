@@ -23,8 +23,6 @@ import com.fan.edgex.IShellExecutor
 import com.fan.edgex.R
 import com.fan.edgex.config.AppConfig
 import com.fan.edgex.config.HookConfigSnapshot
-import de.robv.android.xposed.XposedBridge
-import de.robv.android.xposed.XposedHelpers
 import java.io.IOException
 import java.lang.ref.WeakReference
 import java.text.SimpleDateFormat
@@ -47,7 +45,7 @@ internal object PartialScreenshotOverlay {
         Thread {
             val bitmap = captureDisplayBitmap(context)
             if (bitmap == null) {
-                XposedBridge.log("$TAG captureDisplayBitmap returned null")
+                HookBridge.log("$TAG captureDisplayBitmap returned null")
                 showToast(context, ModuleRes.getString(R.string.partial_screenshot_failed))
                 wmRef = null
                 return@Thread
@@ -74,7 +72,7 @@ internal object PartialScreenshotOverlay {
         val wm = wmRef?.get() ?: return
         val view = overlayRef?.get() ?: return
         try { wm.removeView(view) } catch (t: Throwable) {
-            XposedBridge.log("$TAG dismiss failed: ${t.message}")
+            HookBridge.log("$TAG dismiss failed: ${t.message}")
         }
         overlayRef = null
         wmRef = null
@@ -137,7 +135,7 @@ internal object PartialScreenshotOverlay {
                 Thread {
                     try { saveToGallery(context, finalBitmap) }
                     catch (t: Throwable) {
-                        XposedBridge.log("$TAG save failed: ${t.message}")
+                        HookBridge.log("$TAG save failed: ${t.message}")
                         finalBitmap.recycle()
                         showToast(context, ModuleRes.getString(R.string.partial_screenshot_failed))
                     }
@@ -397,7 +395,7 @@ internal object PartialScreenshotOverlay {
             val builderClass = paramsClass.declaredClasses.firstOrNull { "Builder" in it.simpleName }!!
             val builder = builderClass.getConstructor(Int::class.javaPrimitiveType)
                 .newInstance(android.view.Display.DEFAULT_DISPLAY)
-            val params = XposedHelpers.callMethod(builder, "build")
+            val params = ReflectHelper.callMethod(builder, "build")
             val latch = java.util.concurrent.CountDownLatch(1)
             var captureResultObj: Any? = null
             val receiver = java.lang.reflect.Proxy.newProxyInstance(
@@ -405,43 +403,43 @@ internal object PartialScreenshotOverlay {
             ) { _, method, args ->
                 when (method.name) {
                     "onResult" -> { captureResultObj = args?.get(0); latch.countDown() }
-                    "onError"  -> { XposedBridge.log("$TAG onError: ${args?.get(0)}"); latch.countDown() }
+                    "onError"  -> { HookBridge.log("$TAG onError: ${args?.get(0)}"); latch.countDown() }
                 }
                 null
             }
-            XposedHelpers.callStaticMethod(scClass, "capture", params,
+            ReflectHelper.callStaticMethod(scClass, "capture", params,
                 java.util.concurrent.Executors.newSingleThreadExecutor(), receiver)
             if (!latch.await(5, java.util.concurrent.TimeUnit.SECONDS)) {
-                XposedBridge.log("$TAG capture timed out"); return null
+                HookBridge.log("$TAG capture timed out"); return null
             }
             return captureResultObj?.let { hwBufToBitmap(it) }
-        }.onFailure { XposedBridge.log("$TAG Android16 capture failed: ${it.message}") }
+        }.onFailure { HookBridge.log("$TAG Android16 capture failed: ${it.message}") }
 
         val token = resolveDisplayToken(context) ?: return null
         runCatching {
             val bc = Class.forName("android.window.ScreenCapture\$DisplayCaptureArgs\$Builder")
             val builder = bc.getConstructor(android.os.IBinder::class.java).newInstance(token)
-            XposedHelpers.callMethod(builder, "setSize", w, h)
-            val args = XposedHelpers.callMethod(builder, "build")
-            return hwBufToBitmap(XposedHelpers.callStaticMethod(scClass, "captureDisplay", args) ?: return null)
-        }.onFailure { XposedBridge.log("$TAG captureDisplay(IBinder) failed: ${it.message}") }
+            ReflectHelper.callMethod(builder, "setSize", w, h)
+            val args = ReflectHelper.callMethod(builder, "build")
+            return hwBufToBitmap(ReflectHelper.callStaticMethod(scClass, "captureDisplay", args) ?: return null)
+        }.onFailure { HookBridge.log("$TAG captureDisplay(IBinder) failed: ${it.message}") }
 
         runCatching {
             val sc2 = Class.forName("android.view.SurfaceControl")
             val bc = Class.forName("android.view.SurfaceControl\$DisplayCaptureArgs\$Builder")
             val builder = bc.getConstructor(android.os.IBinder::class.java).newInstance(token)
-            XposedHelpers.callMethod(builder, "setSize", w, h)
-            val args = XposedHelpers.callMethod(builder, "build")
-            return hwBufToBitmap(XposedHelpers.callStaticMethod(sc2, "captureDisplay", args) ?: return null)
-        }.onFailure { XposedBridge.log("$TAG SurfaceControl fallback failed: ${it.message}") }
+            ReflectHelper.callMethod(builder, "setSize", w, h)
+            val args = ReflectHelper.callMethod(builder, "build")
+            return hwBufToBitmap(ReflectHelper.callStaticMethod(sc2, "captureDisplay", args) ?: return null)
+        }.onFailure { HookBridge.log("$TAG SurfaceControl fallback failed: ${it.message}") }
 
         return null
     }
 
     private fun hwBufToBitmap(screenshotHwBuf: Any): Bitmap? {
-        val hwBuf = XposedHelpers.callMethod(screenshotHwBuf, "getHardwareBuffer") as? HardwareBuffer ?: return null
+        val hwBuf = ReflectHelper.callMethod(screenshotHwBuf, "getHardwareBuffer") as? HardwareBuffer ?: return null
         val colorSpace = runCatching {
-            XposedHelpers.callMethod(screenshotHwBuf, "getColorSpace") as? ColorSpace
+            ReflectHelper.callMethod(screenshotHwBuf, "getColorSpace") as? ColorSpace
         }.getOrNull()
         val hw = Bitmap.wrapHardwareBuffer(hwBuf, colorSpace)
         hwBuf.close(); hw ?: return null
@@ -452,25 +450,25 @@ internal object PartialScreenshotOverlay {
     private fun resolveDisplayToken(context: Context): android.os.IBinder? {
         runCatching {
             val dmg = Class.forName("android.hardware.display.DisplayManagerGlobal")
-            val instance = XposedHelpers.callStaticMethod(dmg, "getInstance")
-            val info = XposedHelpers.callMethod(instance, "getDisplayInfo", android.view.Display.DEFAULT_DISPLAY)
+            val instance = ReflectHelper.callStaticMethod(dmg, "getInstance")!!
+            val info = ReflectHelper.callMethod(instance, "getDisplayInfo", android.view.Display.DEFAULT_DISPLAY)
             if (info != null)
-                (XposedHelpers.getObjectField(info, "displayToken") as? android.os.IBinder)?.let { return it }
+                (ReflectHelper.getObjectField(info, "displayToken") as? android.os.IBinder)?.let { return it }
         }
         runCatching {
             val sc = Class.forName("android.view.SurfaceControl")
-            val ids = XposedHelpers.callStaticMethod(sc, "getPhysicalDisplayIds") as? LongArray
+            val ids = ReflectHelper.callStaticMethod(sc, "getPhysicalDisplayIds") as? LongArray
             if (ids != null && ids.isNotEmpty())
-                return XposedHelpers.callStaticMethod(sc, "getPhysicalDisplayToken", ids[0]) as? android.os.IBinder
+                return ReflectHelper.callStaticMethod(sc, "getPhysicalDisplayToken", ids[0]) as? android.os.IBinder
         }
         runCatching {
-            return XposedHelpers.callStaticMethod(
+            return ReflectHelper.callStaticMethod(
                 Class.forName("android.view.SurfaceControl"), "getInternalDisplayToken"
             ) as? android.os.IBinder
         }
         runCatching {
             val dm = context.getSystemService(Context.DISPLAY_SERVICE) as DisplayManager
-            return XposedHelpers.callMethod(
+            return ReflectHelper.callMethod(
                 dm.getDisplay(android.view.Display.DEFAULT_DISPLAY), "getDisplayToken"
             ) as? android.os.IBinder
         }
@@ -512,14 +510,14 @@ internal object PartialScreenshotOverlay {
             if (success) {
                 showToast(context, ModuleRes.getString(R.string.partial_screenshot_saved))
             } else {
-                if (!message.isNullOrBlank()) XposedBridge.log("$TAG app save failed: $message")
+                if (!message.isNullOrBlank()) HookBridge.log("$TAG app save failed: $message")
                 showToast(context, ModuleRes.getString(R.string.partial_screenshot_failed))
             }
         }
 
         val timeout = Runnable {
             if (!completed.compareAndSet(false, true)) return@Runnable
-            XposedBridge.log("$TAG app save timed out")
+            HookBridge.log("$TAG app save timed out")
             closePipe()
             recycleBitmapOnce()
             runCatching { context.unbindService(connection) }
@@ -550,7 +548,7 @@ internal object PartialScreenshotOverlay {
                                 }
                             }
                         } catch (t: Throwable) {
-                            XposedBridge.log("$TAG pipe write failed: ${t.message}")
+                            HookBridge.log("$TAG pipe write failed: ${t.message}")
                             finish(false, t.message)
                         } finally {
                             writeSide = null
@@ -582,11 +580,11 @@ internal object PartialScreenshotOverlay {
             if (bound) {
                 handler.postDelayed(timeout, connection, 15_000L)
             } else {
-                XposedBridge.log("$TAG app save bindService returned false")
+                HookBridge.log("$TAG app save bindService returned false")
             }
             bound
         } catch (t: Throwable) {
-            XposedBridge.log("$TAG app save bind failed: ${t.message}")
+            HookBridge.log("$TAG app save bind failed: ${t.message}")
             closePipe()
             false
         }
@@ -622,7 +620,7 @@ internal object PartialScreenshotOverlay {
             showToast(context, ModuleRes.getString(R.string.partial_screenshot_saved))
         } catch (t: Throwable) {
             uri?.let { runCatching { context.contentResolver.delete(it, null, null) } }
-            XposedBridge.log("$TAG saveToGallery failed: ${t.message}")
+            HookBridge.log("$TAG saveToGallery failed: ${t.message}")
             showToast(context, ModuleRes.getString(R.string.partial_screenshot_failed))
         } finally {
             bitmap.recycle()

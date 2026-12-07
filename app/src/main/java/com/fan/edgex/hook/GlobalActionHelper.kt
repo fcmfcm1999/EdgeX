@@ -4,8 +4,6 @@ import android.accessibilityservice.AccessibilityService
 import android.content.Context
 import android.os.Binder
 import android.view.accessibility.AccessibilityManager
-import de.robv.android.xposed.XposedBridge
-import de.robv.android.xposed.XposedHelpers
 
 /**
  * Performs system global actions (back, home, recents, notifications, quick settings,
@@ -65,7 +63,7 @@ object GlobalActionHelper {
             }
         } catch (e: Throwable) {
             cachedPerformer = null
-            XposedBridge.log("$TAG: SystemActionPerformer failed for action $action: ${e.message}")
+            HookBridge.log("$TAG: SystemActionPerformer failed for action $action: ${e.message}")
             false
         }
     }
@@ -76,7 +74,7 @@ object GlobalActionHelper {
             service.refreshConnectionForCurrentUser()
             service.performGlobalAction(action)
         } catch (e: Throwable) {
-            XposedBridge.log("$TAG: FakeAccessibilityService failed for action $action: ${e.message}")
+            HookBridge.log("$TAG: FakeAccessibilityService failed for action $action: ${e.message}")
             false
         }
     }
@@ -91,7 +89,7 @@ object GlobalActionHelper {
             val managerService = getOrResolveManagerService(context) ?: return@synchronized null
             AccessibilityBridgeResolver.resolveSystemActionPerformerHandle(managerService)?.also {
                 cachedPerformer = it
-                XposedBridge.log("$TAG: GlobalActionHelper bound to SystemActionPerformer")
+                HookBridge.log("$TAG: GlobalActionHelper bound to SystemActionPerformer")
             }
         }
     }
@@ -107,7 +105,7 @@ object GlobalActionHelper {
                     fakeService = it
                 }
             } catch (e: Throwable) {
-                XposedBridge.log("$TAG: Failed to create fake accessibility service: ${e.message}")
+                HookBridge.log("$TAG: Failed to create fake accessibility service: ${e.message}")
                 null
             }
         }
@@ -122,21 +120,22 @@ object GlobalActionHelper {
             cachedManagerService = service
             service
         } catch (e: Throwable) {
-            XposedBridge.log("$TAG: Failed to resolve AccessibilityManagerService: ${e.message}")
+            HookBridge.log("$TAG: Failed to resolve AccessibilityManagerService: ${e.message}")
             null
         }
     }
 
     private fun resolveAccessibilityManagerService(am: AccessibilityManager): Any {
         try {
-            val service = XposedHelpers.getObjectField(am, "mService")
+            val service = ReflectHelper.getObjectField(am, "mService")
             if (service != null) return service
         } catch (_: Throwable) {
             // Fallback: try getServiceLocked
         }
 
-        synchronized(XposedHelpers.getObjectField(am, "mLock")) {
-            return XposedHelpers.callMethod(am, "getServiceLocked")
+        val lock = ReflectHelper.getObjectField(am, "mLock")!!
+        synchronized(lock) {
+            return ReflectHelper.callMethod(am, "getServiceLocked")!!
         }
     }
 
@@ -154,12 +153,12 @@ object GlobalActionHelper {
         init {
             val userId = AccessibilityBridgeResolver.resolveCurrentUserId(managerService)
             val connectionId = AccessibilityBridgeResolver.resolveConnectionId(managerService, userId)
-            XposedHelpers.setIntField(this, "mConnectionId", connectionId)
+            ReflectHelper.setIntField(this, "mConnectionId", connectionId)
             boundUserId = userId
 
             attachBaseContext(context)
 
-            XposedBridge.log("$TAG: FakeAccessibilityService created with connectionId=$connectionId (userId=$userId)")
+            HookBridge.log("$TAG: FakeAccessibilityService created with connectionId=$connectionId (userId=$userId)")
         }
 
         fun refreshConnectionForCurrentUser() {
@@ -170,9 +169,9 @@ object GlobalActionHelper {
                 val refreshedUserId = AccessibilityBridgeResolver.resolveCurrentUserId(managerService)
                 if (refreshedUserId == boundUserId) return
                 val connectionId = AccessibilityBridgeResolver.resolveConnectionId(managerService, refreshedUserId)
-                XposedHelpers.setIntField(this, "mConnectionId", connectionId)
+                ReflectHelper.setIntField(this, "mConnectionId", connectionId)
                 boundUserId = refreshedUserId
-                XposedBridge.log("$TAG: FakeAccessibilityService rebound connectionId=$connectionId (userId=$refreshedUserId)")
+                HookBridge.log("$TAG: FakeAccessibilityService rebound connectionId=$connectionId (userId=$refreshedUserId)")
             }
         }
 

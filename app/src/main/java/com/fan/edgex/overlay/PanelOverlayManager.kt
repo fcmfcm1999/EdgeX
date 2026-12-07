@@ -138,7 +138,7 @@ private class PanelOverlayWindow(
             animateIn(panel)
         } catch (t: Throwable) {
             rootView = null
-            de.robv.android.xposed.XposedBridge.log("EdgeX: PanelOverlay addView failed: ${t.message}")
+            com.fan.edgex.hook.HookBridge.log("EdgeX: PanelOverlay addView failed: ${t.message}")
         }
     }
 

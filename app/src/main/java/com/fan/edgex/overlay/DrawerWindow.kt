@@ -521,7 +521,7 @@ class DrawerWindow(
                     )
                 }
             } catch (e: Exception) {
-                de.robv.android.xposed.XposedBridge.log("EdgeX: Failed to read config: ${e.message}")
+                com.fan.edgex.hook.HookBridge.log("EdgeX: Failed to read config: ${e.message}")
             }
 
             val mainIntent = Intent(Intent.ACTION_MAIN, null).apply { addCategory(Intent.CATEGORY_LAUNCHER) }
@@ -533,7 +533,7 @@ class DrawerWindow(
                 .distinctBy { it.activityInfo.applicationInfo.packageName }
                 .map { ri -> AppEntry(ri, isFrozen = !ri.activityInfo.applicationInfo.enabled) }
         } catch (e: Exception) {
-            de.robv.android.xposed.XposedBridge.log("EdgeX: Failed to load apps: ${e.message}")
+            com.fan.edgex.hook.HookBridge.log("EdgeX: Failed to load apps: ${e.message}")
             emptyList()
         }
     }
