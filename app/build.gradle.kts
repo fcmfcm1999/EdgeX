@@ -95,6 +95,7 @@ android {
 }
 
 dependencies {
+    compileOnly("io.github.libxposed:api:102.0.0")
     compileOnly("de.robv.android.xposed:api:82")
     implementation(project(":premium-api"))
     implementation("com.github.topjohnwu.libsu:core:6.0.0")
@@ -110,6 +111,7 @@ dependencies {
     debugImplementation(libs.androidx.compose.ui.tooling)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
     testImplementation(libs.junit)
+    testImplementation("io.github.libxposed:api:102.0.0")
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.test.runner)
     androidTestImplementation(libs.androidx.test.rules)

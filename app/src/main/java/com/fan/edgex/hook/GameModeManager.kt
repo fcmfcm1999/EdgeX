@@ -12,7 +12,6 @@ import android.graphics.drawable.Icon
 import android.os.Handler
 import android.widget.Toast
 import com.fan.edgex.R
-import de.robv.android.xposed.XposedBridge
 
 object GameModeManager {
 
@@ -60,7 +59,7 @@ object GameModeManager {
 
             nm.notify(NOTIFICATION_ID, notification)
         } catch (t: Throwable) {
-            XposedBridge.log("EdgeX: GameModeManager.showNotification failed: ${t.message}")
+            HookBridge.log("EdgeX: GameModeManager.showNotification failed: ${t.message}")
         }
     }
 
@@ -68,7 +67,7 @@ object GameModeManager {
         try {
             context.getSystemService(NotificationManager::class.java)?.cancel(NOTIFICATION_ID)
         } catch (t: Throwable) {
-            XposedBridge.log("EdgeX: GameModeManager.cancelNotification failed: ${t.message}")
+            HookBridge.log("EdgeX: GameModeManager.cancelNotification failed: ${t.message}")
         }
     }
 

@@ -23,7 +23,6 @@ import com.fan.edgex.config.ThemeColorResolver
 import com.fan.edgex.overlay.PanelOverlayManager
 import com.fan.edgex.overlay.PieManager
 import com.fan.edgex.overlay.QuickSettingsPanelManager
-import de.robv.android.xposed.XposedBridge
 
 @SuppressLint("StaticFieldLeak")
 object GestureManager {
@@ -281,11 +280,11 @@ object GestureManager {
         mHandler ?: Handler(Looper.getMainLooper()).also { mHandler = it }
 
     private fun log(message: String) {
-        XposedBridge.log("$TAG: $message")
+        HookBridge.log("$TAG: $message")
     }
 
     private fun gestureLog(message: String) {
-        XposedBridge.log("$TAG: [Gesture] $message")
+        HookBridge.log("$TAG: [Gesture] $message")
     }
 
     private fun beginFluidEffectGate(): Long =
@@ -424,7 +423,7 @@ object GestureManager {
             }
             context.registerReceiver(receiver, filter)
         } catch (e: Exception) {
-            XposedBridge.log("$TAG: Failed to register screen state receiver: ${e.message}")
+            HookBridge.log("$TAG: Failed to register screen state receiver: ${e.message}")
             screenStateReceiverRegistered = false
         }
     }
@@ -584,7 +583,7 @@ object GestureManager {
         var registered = false
         try {
             val receiver = createReceiver()
-            de.robv.android.xposed.XposedHelpers.callMethod(
+            ReflectHelper.callMethod(
                 context,
                 "registerReceiverForAllUsers",
                 receiver,
@@ -646,7 +645,6 @@ object GestureManager {
     fun handleKeyEvent(
         event: KeyEvent,
         context: Context,
-        hookParam: de.robv.android.xposed.XC_MethodHook.MethodHookParam,
         policyFlags: Int = 0,
         source: KeyInterceptionPath = KeyInterceptionPath.DISPATCH,
     ): Boolean {

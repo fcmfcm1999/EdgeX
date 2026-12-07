@@ -14,7 +14,6 @@ import android.hardware.camera2.CameraManager
 import android.os.Handler
 import android.widget.Toast
 import com.fan.edgex.R
-import de.robv.android.xposed.XposedBridge
 
 object FlashlightManager {
 
@@ -38,7 +37,7 @@ object FlashlightManager {
                 }
             }, handler)
         } catch (t: Throwable) {
-            XposedBridge.log("EdgeX: FlashlightManager.initialize failed: ${t.message}")
+            HookBridge.log("EdgeX: FlashlightManager.initialize failed: ${t.message}")
         }
     }
 
@@ -56,7 +55,7 @@ object FlashlightManager {
                 cancelNotification(context)
             }
         } catch (t: Throwable) {
-            XposedBridge.log("EdgeX: FlashlightManager.toggle failed: ${t.message}")
+            HookBridge.log("EdgeX: FlashlightManager.toggle failed: ${t.message}")
         }
     }
 
@@ -68,7 +67,7 @@ object FlashlightManager {
             handler.post { toast(context, ModuleRes.getString(R.string.flashlight_toast_off)) }
             cancelNotification(context)
         } catch (t: Throwable) {
-            XposedBridge.log("EdgeX: FlashlightManager.turnOff failed: ${t.message}")
+            HookBridge.log("EdgeX: FlashlightManager.turnOff failed: ${t.message}")
         }
     }
 
@@ -95,7 +94,7 @@ object FlashlightManager {
                 .build()
             nm.notify(NOTIFICATION_ID, notification)
         } catch (t: Throwable) {
-            XposedBridge.log("EdgeX: FlashlightManager.showNotification failed: ${t.message}")
+            HookBridge.log("EdgeX: FlashlightManager.showNotification failed: ${t.message}")
         }
     }
 
@@ -103,7 +102,7 @@ object FlashlightManager {
         try {
             context.getSystemService(NotificationManager::class.java)?.cancel(NOTIFICATION_ID)
         } catch (t: Throwable) {
-            XposedBridge.log("EdgeX: FlashlightManager.cancelNotification failed: ${t.message}")
+            HookBridge.log("EdgeX: FlashlightManager.cancelNotification failed: ${t.message}")
         }
     }
 

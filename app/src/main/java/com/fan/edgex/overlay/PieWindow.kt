@@ -3,7 +3,7 @@ package com.fan.edgex.overlay
 import android.content.Context
 import android.graphics.PixelFormat
 import android.view.WindowManager
-import de.robv.android.xposed.XposedBridge
+import com.fan.edgex.hook.HookBridge
 
 class PieWindow(
     private val context: Context,
@@ -38,7 +38,7 @@ class PieWindow(
             added = true
             pieView.animateIn()
         } catch (t: Throwable) {
-            XposedBridge.log("EdgeX: PieWindow.show failed: ${t.message}")
+            HookBridge.log("EdgeX: PieWindow.show failed: ${t.message}")
             onDismiss()
         }
     }
@@ -66,7 +66,7 @@ class PieWindow(
         try {
             windowManager.removeView(pieView)
         } catch (t: Throwable) {
-            XposedBridge.log("EdgeX: PieWindow.dismiss failed: ${t.message}")
+            HookBridge.log("EdgeX: PieWindow.dismiss failed: ${t.message}")
         }
         onDismiss()
     }

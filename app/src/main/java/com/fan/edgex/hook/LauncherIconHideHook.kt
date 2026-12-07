@@ -2,9 +2,6 @@ package com.fan.edgex.hook
 
 import android.content.pm.ApplicationInfo
 import com.fan.edgex.BuildConfig
-import de.robv.android.xposed.XC_MethodHook
-import de.robv.android.xposed.XposedBridge
-import de.robv.android.xposed.XposedHelpers
 
 /**
  * Suppresses Android 10+ synthetic App Info launcher icons (android.app.AppDetailsActivity)
@@ -25,50 +22,50 @@ object LauncherIconHideHook {
     ): Boolean = packageName == targetPackageName
 
     fun install(classLoader: ClassLoader) {
-        val launcherAppsImpl = XposedHelpers.findClassIfExists(LAUNCHER_APPS_IMPL_CLASS, classLoader)
+        val launcherAppsImpl = ReflectHelper.findClassIfExists(LAUNCHER_APPS_IMPL_CLASS, classLoader)
         if (launcherAppsImpl == null) {
-            XposedBridge.log("$TAG: $LAUNCHER_APPS_IMPL_CLASS not found")
+            HookBridge.log("$TAG: $LAUNCHER_APPS_IMPL_CLASS not found")
             return
         }
 
         val shouldShowHooks = runCatching {
-            XposedBridge.hookAllMethods(
+            HookBridge.hookAllMethods(
                 launcherAppsImpl,
                 "shouldShowSyntheticActivity",
-                object : XC_MethodHook() {
-                    override fun beforeHookedMethod(param: MethodHookParam) {
-                        val appInfo = param.args.firstOrNull { it is ApplicationInfo } as? ApplicationInfo
+                object : MethodHookCallback {
+                    override fun before(ctx: HookContext) {
+                        val appInfo = ctx.args.firstOrNull { it is ApplicationInfo } as? ApplicationInfo
                             ?: return
                         if (shouldSuppressSyntheticActivity(appInfo.packageName)) {
-                            param.result = false
+                            ctx.result = false
                         }
                     }
                 },
             )
         }.onFailure {
-            XposedBridge.log("$TAG: Failed to hook shouldShowSyntheticActivity: ${it.message}")
+            HookBridge.log("$TAG: Failed to hook shouldShowSyntheticActivity: ${it.message}")
         }.getOrNull()
 
         val hiddenInfoHooks = runCatching {
-            XposedBridge.hookAllMethods(
+            HookBridge.hookAllMethods(
                 launcherAppsImpl,
                 "getHiddenAppActivityInfo",
-                object : XC_MethodHook() {
-                    override fun beforeHookedMethod(param: MethodHookParam) {
-                        val packageName = param.args.firstOrNull { it is String } as? String
+                object : MethodHookCallback {
+                    override fun before(ctx: HookContext) {
+                        val packageName = ctx.args.firstOrNull { it is String } as? String
                             ?: return
                         if (shouldSuppressSyntheticActivity(packageName)) {
-                            param.result = null
+                            ctx.result = null
                         }
                     }
                 },
             )
         }.onFailure {
-            XposedBridge.log("$TAG: Failed to hook getHiddenAppActivityInfo: ${it.message}")
+            HookBridge.log("$TAG: Failed to hook getHiddenAppActivityInfo: ${it.message}")
         }.getOrNull()
 
-        XposedBridge.log(
-            "$TAG: LauncherIconHideHook installed (shouldShow=${shouldShowHooks?.size ?: 0}, hiddenInfo=${hiddenInfoHooks?.size ?: 0})"
+        HookBridge.log(
+            "$TAG: LauncherIconHideHook installed (shouldShow=${shouldShowHooks ?: 0}, hiddenInfo=${hiddenInfoHooks ?: 0})"
         )
     }
 }

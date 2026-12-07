@@ -24,7 +24,6 @@ import com.fan.edgex.R
 import com.fan.edgex.config.AppConfig
 import com.fan.edgex.config.HookClipboardHistoryStore
 import com.fan.edgex.config.HookConfigSnapshot
-import de.robv.android.xposed.XposedBridge
 import java.lang.ref.WeakReference
 
 /**
@@ -84,7 +83,7 @@ object ClipboardOverlay {
 
     private fun persistHistoryLocked() {
         if (!HookClipboardHistoryStore.writeForHook(history, MAX_HISTORY)) {
-            XposedBridge.log("$TAG: Clipboard history persist failed")
+            HookBridge.log("$TAG: Clipboard history persist failed")
         }
     }
 
@@ -99,7 +98,7 @@ object ClipboardOverlay {
             try {
                 addOverlay(context, items)
             } catch (t: Throwable) {
-                XposedBridge.log("$TAG: ClipboardOverlay show failed: ${t.message}")
+                HookBridge.log("$TAG: ClipboardOverlay show failed: ${t.message}")
             }
         }
     }
@@ -113,7 +112,7 @@ object ClipboardOverlay {
             val wm = overlay.context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
             wm.removeViewImmediate(overlay)
         } catch (t: Throwable) {
-            XposedBridge.log("$TAG: ClipboardOverlay dismiss failed: ${t.message}")
+            HookBridge.log("$TAG: ClipboardOverlay dismiss failed: ${t.message}")
         }
     }
 
@@ -510,7 +509,7 @@ object ClipboardOverlay {
                 injectMethod.invoke(inputManager, charEvent, 0)
             }
         } catch (t: Throwable) {
-            XposedBridge.log("$TAG: injectText failed: ${t.message}")
+            HookBridge.log("$TAG: injectText failed: ${t.message}")
         }
     }
 

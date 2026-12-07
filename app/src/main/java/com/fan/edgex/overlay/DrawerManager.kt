@@ -33,7 +33,7 @@ object DrawerManager {
                 activeDrawer = null
             }
         } catch (t: Throwable) {
-            de.robv.android.xposed.XposedBridge.log("EdgeX: DrawerManager.dismissDrawer failed: ${t.message}")
+            com.fan.edgex.hook.HookBridge.log("EdgeX: DrawerManager.dismissDrawer failed: ${t.message}")
             activeDrawer = null
         }
     }

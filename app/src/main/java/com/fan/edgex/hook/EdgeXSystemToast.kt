@@ -19,7 +19,6 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import com.fan.edgex.R
-import de.robv.android.xposed.XposedBridge
 
 /**
  * Unified EdgeX toast rendered in system_server with the EdgeX app icon,
@@ -109,7 +108,7 @@ object EdgeXSystemToast {
             dismissRunnable = hideTask
             mainHandler.postDelayed(hideTask, durationMs.coerceAtLeast(500L))
         } catch (t: Throwable) {
-            XposedBridge.log("EdgeX: $TAG overlay failed, falling back to system Toast: ${t.message}")
+            HookBridge.log("EdgeX: $TAG overlay failed, falling back to system Toast: ${t.message}")
             runCatching {
                 val toastDuration = if (durationMs >= DURATION_LONG_MS) Toast.LENGTH_LONG else Toast.LENGTH_SHORT
                 Toast.makeText(context, message, toastDuration).show()

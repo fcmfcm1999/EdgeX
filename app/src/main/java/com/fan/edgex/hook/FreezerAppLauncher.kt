@@ -6,7 +6,6 @@ import android.content.pm.PackageManager
 import android.os.Handler
 import android.os.Looper
 import com.fan.edgex.R
-import de.robv.android.xposed.XposedBridge
 
 internal object FreezerAppLauncher {
 
@@ -27,7 +26,7 @@ internal object FreezerAppLauncher {
         packageName: String,
         handler: Handler = Handler(Looper.getMainLooper()),
         onLaunched: (() -> Unit)? = null,
-        log: (String) -> Unit = { XposedBridge.log("EdgeX: $it") },
+        log: (String) -> Unit = { HookBridge.log("EdgeX: $it") },
     ) {
         val trimmed = packageName.trim()
         if (trimmed.isBlank()) return
@@ -73,7 +72,7 @@ internal object FreezerAppLauncher {
         packageName: String,
         handler: Handler = Handler(Looper.getMainLooper()),
         onLaunched: (() -> Unit)? = null,
-        log: (String) -> Unit = { XposedBridge.log("EdgeX: $it") },
+        log: (String) -> Unit = { HookBridge.log("EdgeX: $it") },
     ) {
         val pm = context.packageManager
         log("FreezerAppLauncher.unfreezeAndLaunch - packageName: $packageName")
