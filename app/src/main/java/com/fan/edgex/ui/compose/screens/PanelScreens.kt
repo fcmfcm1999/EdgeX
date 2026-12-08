@@ -36,6 +36,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -52,6 +53,7 @@ import com.fan.edgex.config.AppConfig
 import com.fan.edgex.config.MultiActionStore
 import com.fan.edgex.config.ThemeColorResolver
 import com.fan.edgex.config.configPrefs
+import com.fan.edgex.config.getConfigBool
 import com.fan.edgex.config.getConfigString
 import com.fan.edgex.config.putConfig
 import com.fan.edgex.config.putConfigsSync
@@ -59,10 +61,13 @@ import com.fan.edgex.ui.ActionSelectionActivity
 import com.fan.edgex.ui.MultiActionIconUtils
 import com.fan.edgex.ui.compose.components.ActionSelectionItem
 import com.fan.edgex.ui.compose.components.ActionSelectionSheet
+import com.fan.edgex.ui.compose.components.EdgeXDivider
 import com.fan.edgex.ui.compose.components.EdgeXIcon
 import com.fan.edgex.ui.compose.components.EdgeXIconBox
 import com.fan.edgex.ui.compose.components.EdgeXIcons
+import com.fan.edgex.ui.compose.components.EdgeXListGroup
 import com.fan.edgex.ui.compose.components.EdgeXSegmentedControl
+import com.fan.edgex.ui.compose.components.EdgeXSwitchRow
 import com.fan.edgex.ui.compose.components.EdgeXTopBar
 import com.fan.edgex.ui.compose.components.PhoneFrame
 import com.fan.edgex.ui.compose.components.PreviewSectionHeader
@@ -72,9 +77,27 @@ import com.fan.edgex.ui.compose.theme.EdgeXRadius
 import androidx.compose.ui.graphics.Color
 import com.fan.edgex.ui.compose.theme.LocalEdgeXColors
 
-private enum class SideBarSide(val id: String, val labelRes: Int, val icon: Int, val colorKey: String) {
-    Left("left", R.string.compose_edge_left_short, EdgeXIcons.SideBarLeft, AppConfig.SIDE_BAR_LEFT_COLOR),
-    Right("right", R.string.compose_edge_right_short, EdgeXIcons.SideBarRight, AppConfig.SIDE_BAR_RIGHT_COLOR),
+private enum class SideBarSide(
+    val id: String,
+    val labelRes: Int,
+    val icon: Int,
+    val colorKey: String,
+    val showActionNameKey: String,
+) {
+    Left(
+        "left",
+        R.string.compose_edge_left_short,
+        EdgeXIcons.SideBarLeft,
+        AppConfig.SIDE_BAR_LEFT_COLOR,
+        AppConfig.SIDE_BAR_LEFT_SHOW_ACTION_NAME,
+    ),
+    Right(
+        "right",
+        R.string.compose_edge_right_short,
+        EdgeXIcons.SideBarRight,
+        AppConfig.SIDE_BAR_RIGHT_COLOR,
+        AppConfig.SIDE_BAR_RIGHT_SHOW_ACTION_NAME,
+    ),
 }
 
 private data class SideBarColorUi(val followsTheme: Boolean, val customColor: Color)
@@ -110,6 +133,14 @@ fun CustomPanelScreen(
     var customColor by remember {
         mutableStateOf(context.getConfiguredColor(AppConfig.CUSTOM_PANEL_COLOR, colors.accent))
     }
+    var showActionName by remember {
+        mutableStateOf(
+            context.getConfigBool(
+                AppConfig.CUSTOM_PANEL_SHOW_ACTION_NAME,
+                AppConfig.CUSTOM_PANEL_SHOW_ACTION_NAME_DEFAULT,
+            ),
+        )
+    }
     val previewColor = if (followThemeColor) colors.accent else customColor
 
     DisposableEffect(lifecycleOwner) {
@@ -136,10 +167,11 @@ fun CustomPanelScreen(
         CustomPanelPreview(
             slots = slots,
             backgroundColor = previewColor,
+            showActionName = showActionName,
             onSlotClick = { slot -> selectedSlot = slot },
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
         )
-        ThemeColorSettingsCard(
+        PanelSettingsCard(
             configKey = AppConfig.CUSTOM_PANEL_COLOR,
             customColorTitle = stringResource(R.string.compose_custom_panel_color),
             followThemeColor = followThemeColor,
@@ -157,6 +189,11 @@ fun CustomPanelScreen(
                 customColor = color
                 followThemeColor = false
                 context.putConfigsSync(AppConfig.CUSTOM_PANEL_COLOR to color.toArgbHex())
+            },
+            showActionName = showActionName,
+            onShowActionNameChange = { enabled ->
+                showActionName = enabled
+                context.putConfigsSync(AppConfig.CUSTOM_PANEL_SHOW_ACTION_NAME to enabled.toString())
             },
             testTagPrefix = "custom_panel",
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
@@ -223,7 +260,15 @@ fun SideBarScreen(
             },
         )
     }
+    var showActionNameStates by remember {
+        mutableStateOf(
+            SideBarSide.entries.associateWith { entry ->
+                context.getConfigBool(entry.showActionNameKey, AppConfig.SIDE_BAR_SHOW_ACTION_NAME_DEFAULT)
+            },
+        )
+    }
     val colorState = colorStates.getValue(side)
+    val showActionName = showActionNameStates.getValue(side)
     val previewColor = if (colorState.followsTheme) colors.accent else colorState.customColor
     val sideLabels = mapOf(
         SideBarSide.Left to stringResource(SideBarSide.Left.labelRes),
@@ -263,10 +308,11 @@ fun SideBarScreen(
             side = side,
             slots = slots,
             backgroundColor = previewColor,
+            showActionName = showActionName,
             onSlotClick = { slot -> selectedSlot = slot },
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
         )
-        ThemeColorSettingsCard(
+        PanelSettingsCard(
             configKey = side.colorKey,
             customColorTitle = stringResource(R.string.compose_side_bar_color),
             followThemeColor = colorState.followsTheme,
@@ -283,6 +329,11 @@ fun SideBarScreen(
             onCustomColorChange = { color ->
                 colorStates = colorStates + (side to SideBarColorUi(false, color))
                 context.putConfigsSync(side.colorKey to color.toArgbHex())
+            },
+            showActionName = showActionName,
+            onShowActionNameChange = { enabled ->
+                showActionNameStates = showActionNameStates + (side to enabled)
+                context.putConfigsSync(side.showActionNameKey to enabled.toString())
             },
             testTagPrefix = "side_bar_${side.id}",
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
@@ -326,9 +377,45 @@ fun SideBarScreen(
 }
 
 @Composable
+private fun PanelSettingsCard(
+    configKey: String,
+    customColorTitle: String,
+    followThemeColor: Boolean,
+    customColor: Color,
+    onFollowThemeColorChange: (Boolean) -> Unit,
+    onCustomColorChange: (Color) -> Unit,
+    showActionName: Boolean,
+    onShowActionNameChange: (Boolean) -> Unit,
+    testTagPrefix: String,
+    modifier: Modifier = Modifier,
+) {
+    EdgeXListGroup(modifier = modifier.testTag("${testTagPrefix}_color_settings")) {
+        EdgeXSwitchRow(
+            title = stringResource(R.string.compose_panel_show_action_name),
+            subtitle = stringResource(R.string.compose_panel_show_action_name_subtitle),
+            icon = EdgeXIcons.Title,
+            checked = showActionName,
+            onCheckedChange = onShowActionNameChange,
+            modifier = Modifier.testTag("${testTagPrefix}_show_action_name_setting"),
+        )
+        EdgeXDivider()
+        ThemeColorSettingRow(
+            configKey = configKey,
+            customColorTitle = customColorTitle,
+            followThemeColor = followThemeColor,
+            customColor = customColor,
+            onFollowThemeColorChange = onFollowThemeColorChange,
+            onCustomColorChange = onCustomColorChange,
+            testTagPrefix = testTagPrefix,
+        )
+    }
+}
+
+@Composable
 private fun CustomPanelPreview(
     slots: List<PanelSlotUi>,
     backgroundColor: Color,
+    showActionName: Boolean,
     onSlotClick: (PanelSlotUi) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -369,7 +456,9 @@ private fun CustomPanelPreview(
                                     modifier = Modifier
                                         .weight(1f)
                                         .aspectRatio(1f),
+                                    showActionName = showActionName,
                                     useOverlayStyle = true,
+                                    labelTestTag = "custom_panel_slot_label_${row}_${column}",
                                 )
                             }
                         }
@@ -385,6 +474,7 @@ private fun SideBarPreview(
     side: SideBarSide,
     slots: List<PanelSlotUi>,
     backgroundColor: Color,
+    showActionName: Boolean,
     onSlotClick: (PanelSlotUi) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -392,18 +482,19 @@ private fun SideBarPreview(
         val phoneWidth = minOf(maxWidth, 320.dp)
         val phoneHeight = phoneWidth * (PHONE_FRAME_HEIGHT_DP / PHONE_FRAME_WIDTH_DP)
         val scale = phoneWidth / PHONE_FRAME_WIDTH_DP.dp
+        val barWidth = (if (showActionName) 52.dp else 48.dp) * scale
         PhoneFrame(width = phoneWidth, height = phoneHeight) {
             Box(modifier = Modifier.fillMaxSize().padding(6.dp * scale)) {
                 Column(
                     modifier = Modifier
                         .align(if (side == SideBarSide.Left) Alignment.CenterStart else Alignment.CenterEnd)
-                        .width(48.dp * scale)
+                        .width(barWidth)
                         .clip(RoundedCornerShape(10.dp * scale))
                         .background(backgroundColor)
                         .padding(4.dp * scale),
                     verticalArrangement = Arrangement.spacedBy(4.dp * scale),
                 ) {
-                    slots.forEach { slot ->
+                    slots.forEachIndexed { index, slot ->
                         PreviewSlot(
                             slot = slot,
                             onClick = { onSlotClick(slot) },
@@ -411,7 +502,9 @@ private fun SideBarPreview(
                                 .fillMaxWidth()
                                 .height(38.dp * scale),
                             compact = true,
+                            showActionName = showActionName,
                             useOverlayStyle = true,
+                            labelTestTag = "side_bar_${side.id}_slot_label_$index",
                         )
                     }
                 }
@@ -426,7 +519,9 @@ private fun PreviewSlot(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     compact: Boolean = false,
+    showActionName: Boolean = !compact,
     useOverlayStyle: Boolean = false,
+    labelTestTag: String? = null,
 ) {
     val colors = LocalEdgeXColors.current
     val configured = AppConfig.isActiveActionValue(slot.action)
@@ -444,24 +539,29 @@ private fun PreviewSlot(
             RoundedCornerShape(EdgeXRadius.sm),
         )
     }
+    val contentPadding = when {
+        compact && showActionName -> Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
+        compact -> Modifier.padding(6.dp)
+        useOverlayStyle -> Modifier.padding(5.dp)
+        else -> Modifier.padding(8.dp)
+    }
     Column(
         modifier = modifier
             .clip(RoundedCornerShape(EdgeXRadius.sm))
             .background(background)
             .then(borderModifier)
             .clickable(onClick = onClick)
-            .padding(
-                when {
-                    compact -> 6.dp
-                    useOverlayStyle -> 5.dp
-                    else -> 8.dp
-                },
-            ),
+            .then(contentPadding),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        PanelSlotIcon(slot = slot, configured = configured, useOverlayStyle = useOverlayStyle)
-        if (!compact) {
+        PanelSlotIcon(
+            slot = slot,
+            configured = configured,
+            useOverlayStyle = useOverlayStyle,
+            large = !showActionName,
+        )
+        if (showActionName) {
             Text(
                 text = slot.label,
                 color = if (useOverlayStyle) {
@@ -472,20 +572,36 @@ private fun PreviewSlot(
                     colors.onSurfaceDim
                 },
                 fontWeight = FontWeight.SemiBold,
-                fontSize = 11.sp,
-                maxLines = 2,
+                fontSize = if (compact) 10.sp else 11.sp,
+                maxLines = if (compact) 1 else 2,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(top = if (useOverlayStyle) 3.dp else 6.dp),
+                modifier = Modifier
+                    .then(if (labelTestTag != null) Modifier.testTag(labelTestTag) else Modifier)
+                    .padding(top = if (compact) 2.dp else if (useOverlayStyle) 3.dp else 6.dp),
             )
         }
     }
 }
 
 @Composable
-private fun PanelSlotIcon(slot: PanelSlotUi, configured: Boolean, useOverlayStyle: Boolean) {
+private fun PanelSlotIcon(
+    slot: PanelSlotUi,
+    configured: Boolean,
+    useOverlayStyle: Boolean,
+    large: Boolean = false,
+) {
     val colors = LocalEdgeXColors.current
-    val iconBoxSize = if (useOverlayStyle) 24.dp else 34.dp
-    val appIconSize = if (useOverlayStyle) 22.dp else 28.dp
+    val iconBoxSize = when {
+        useOverlayStyle && large -> 28.dp
+        useOverlayStyle -> 24.dp
+        else -> 34.dp
+    }
+    val appIconSize = when {
+        useOverlayStyle && large -> 26.dp
+        useOverlayStyle -> 22.dp
+        else -> 28.dp
+    }
+    val vectorIconSize = if (useOverlayStyle && large) 24.dp else 20.dp
     Box(modifier = Modifier.size(iconBoxSize), contentAlignment = Alignment.Center) {
         if (slot.appIcon != null) {
             AndroidView(
@@ -503,14 +619,14 @@ private fun PanelSlotIcon(slot: PanelSlotUi, configured: Boolean, useOverlayStyl
                 slot.icon,
                 contentDescription = null,
                 tint = if (useOverlayStyle) Color.White.copy(alpha = 0.9f) else colors.accent,
-                modifier = Modifier.size(20.dp),
+                modifier = Modifier.size(vectorIconSize),
             )
         } else if (useOverlayStyle) {
             EdgeXIcon(
                 EdgeXIcons.Plus,
                 contentDescription = null,
                 tint = Color.White.copy(alpha = 0.62f),
-                modifier = Modifier.size(20.dp),
+                modifier = Modifier.size(vectorIconSize),
             )
         } else {
             EdgeXIconBox(

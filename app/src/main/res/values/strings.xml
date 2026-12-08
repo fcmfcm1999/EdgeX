@@ -665,6 +665,8 @@
     <string name="compose_panel_color_follow_theme">Follow theme color</string>
     <string name="compose_custom_panel_color">Panel background color</string>
     <string name="compose_side_bar_color">Side Bar background color</string>
+    <string name="compose_panel_show_action_name">Show action name</string>
+    <string name="compose_panel_show_action_name_subtitle">Display action labels below icons in the panel</string>
     <string name="compose_slot_number">Slot %d</string>
     <string name="compose_panel_preview">Preview</string>
     <string name="compose_custom_panel_subtitle">Tap any cell to assign the action shown in the panel.</string>

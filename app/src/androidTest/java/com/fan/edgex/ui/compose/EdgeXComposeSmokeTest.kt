@@ -47,6 +47,9 @@ class EdgeXComposeSmokeTest {
         AppConfig.CUSTOM_PANEL_COLOR,
         AppConfig.SIDE_BAR_LEFT_COLOR,
         AppConfig.SIDE_BAR_RIGHT_COLOR,
+        AppConfig.CUSTOM_PANEL_SHOW_ACTION_NAME,
+        AppConfig.SIDE_BAR_LEFT_SHOW_ACTION_NAME,
+        AppConfig.SIDE_BAR_RIGHT_SHOW_ACTION_NAME,
     )
 
     private var savedUiTestPrefs: Map<String, Any?> = emptyMap()
@@ -157,30 +160,55 @@ class EdgeXComposeSmokeTest {
     fun panelThemeColorRowsPickResetAndPersistIndependently() {
         composeRule.onNodeWithTag("home_tile_custom_panel").performScrollTo().performClick()
         composeRule.onNodeWithTag("custom_panel_color_settings").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithTag("custom_panel_color_setting").performClick()
+        composeRule.onNodeWithTag("custom_panel_color_setting").performScrollTo().performClick()
         onView(withText(android.R.string.ok)).perform(click())
         val customPanelColor = appContext.configPrefs()
             .getString(AppConfig.CUSTOM_PANEL_COLOR, null)
         assertNotNull(customPanelColor)
 
-        composeRule.onNodeWithTag("custom_panel_color_setting").performClick()
+        composeRule.onNodeWithTag("custom_panel_color_setting").performScrollTo().performClick()
         onView(withText(R.string.compose_panel_color_follow_theme)).perform(click())
         assertEquals("", appContext.configPrefs().getString(AppConfig.CUSTOM_PANEL_COLOR, null))
 
         composeRule.onNodeWithContentDescription(appContext.getString(R.string.compose_back)).performClick()
         composeRule.onNodeWithTag("home_tile_side_bar").performScrollTo().performClick()
         composeRule.onNodeWithTag("side_bar_left_color_settings").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithTag("side_bar_left_color_setting").performClick()
+        composeRule.onNodeWithTag("side_bar_left_color_setting").performScrollTo().performClick()
         onView(withText(android.R.string.ok)).perform(click())
 
-        composeRule.onNodeWithText(appContext.getString(R.string.compose_edge_right_short)).performClick()
+        composeRule.onNodeWithText(appContext.getString(R.string.compose_edge_right_short)).performScrollTo().performClick()
         composeRule.onNodeWithTag("side_bar_right_color_settings").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithTag("side_bar_right_color_setting").performClick()
+        composeRule.onNodeWithTag("side_bar_right_color_setting").performScrollTo().performClick()
         onView(withText(android.R.string.ok)).perform(click())
 
         assertEquals("", appContext.configPrefs().getString(AppConfig.CUSTOM_PANEL_COLOR, null))
         assertNotNull(appContext.configPrefs().getString(AppConfig.SIDE_BAR_LEFT_COLOR, null))
         assertNotNull(appContext.configPrefs().getString(AppConfig.SIDE_BAR_RIGHT_COLOR, null))
+    }
+
+    @Test
+    fun panelShowActionNameToggleUpdatesPreviewAndPersistsIndependently() {
+        composeRule.onNodeWithTag("home_tile_custom_panel").performScrollTo().performClick()
+        composeRule.onNodeWithTag("custom_panel_slot_label_0_0", useUnmergedTree = true).assertIsDisplayed()
+        composeRule.onNodeWithTag("custom_panel_show_action_name_setting").performScrollTo().performClick()
+        assertEquals("false", appContext.configPrefs().getString(AppConfig.CUSTOM_PANEL_SHOW_ACTION_NAME, null))
+        composeRule.onNodeWithTag("custom_panel_slot_label_0_0", useUnmergedTree = true).assertDoesNotExist()
+        composeRule.onNodeWithTag("custom_panel_show_action_name_setting").performScrollTo().performClick()
+        assertEquals("true", appContext.configPrefs().getString(AppConfig.CUSTOM_PANEL_SHOW_ACTION_NAME, null))
+        composeRule.onNodeWithTag("custom_panel_slot_label_0_0", useUnmergedTree = true).performScrollTo().assertIsDisplayed()
+
+        composeRule.onNodeWithContentDescription(appContext.getString(R.string.compose_back)).performClick()
+        composeRule.onNodeWithTag("home_tile_side_bar").performScrollTo().performClick()
+        composeRule.onNodeWithTag("side_bar_left_slot_label_0", useUnmergedTree = true).assertDoesNotExist()
+        composeRule.onNodeWithTag("side_bar_left_show_action_name_setting").performScrollTo().performClick()
+        assertEquals("true", appContext.configPrefs().getString(AppConfig.SIDE_BAR_LEFT_SHOW_ACTION_NAME, null))
+        composeRule.onNodeWithTag("side_bar_left_slot_label_0", useUnmergedTree = true).performScrollTo().assertIsDisplayed()
+
+        composeRule.onNodeWithText(appContext.getString(R.string.compose_edge_right_short)).performScrollTo().performClick()
+        composeRule.onNodeWithTag("side_bar_right_slot_label_0", useUnmergedTree = true).assertDoesNotExist()
+        composeRule.onNodeWithTag("side_bar_right_show_action_name_setting").performScrollTo().performClick()
+        assertEquals("true", appContext.configPrefs().getString(AppConfig.SIDE_BAR_RIGHT_SHOW_ACTION_NAME, null))
+        composeRule.onNodeWithTag("side_bar_right_slot_label_0", useUnmergedTree = true).performScrollTo().assertIsDisplayed()
     }
 
     @Test
