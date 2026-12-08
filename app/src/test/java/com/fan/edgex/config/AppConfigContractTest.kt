@@ -1,6 +1,7 @@
 package com.fan.edgex.config
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -43,5 +44,24 @@ class AppConfigContractTest {
         keys.forEach { key ->
             assertTrue("Expected $key to be exported to hook snapshot", HookConfigSnapshot.isHookRuntimeKey(key))
         }
+    }
+
+    @Test
+    fun panelShowActionNameKeysAndDefaultsStayConsistent() {
+        val keys = listOf(
+            AppConfig.CUSTOM_PANEL_SHOW_ACTION_NAME,
+            AppConfig.SIDE_BAR_LEFT_SHOW_ACTION_NAME,
+            AppConfig.SIDE_BAR_RIGHT_SHOW_ACTION_NAME,
+        )
+        keys.forEach { key ->
+            assertTrue("Expected $key to be exported to hook snapshot", HookConfigSnapshot.isHookRuntimeKey(key))
+        }
+        assertEquals(AppConfig.SIDE_BAR_LEFT_SHOW_ACTION_NAME, AppConfig.sideBarShowActionNameKey("left"))
+        assertEquals(AppConfig.SIDE_BAR_RIGHT_SHOW_ACTION_NAME, AppConfig.sideBarShowActionNameKey("right"))
+        assertTrue(AppConfig.resolveShowActionName("", AppConfig.CUSTOM_PANEL_SHOW_ACTION_NAME_DEFAULT))
+        assertFalse(AppConfig.resolveShowActionName("false", AppConfig.CUSTOM_PANEL_SHOW_ACTION_NAME_DEFAULT))
+        assertFalse(AppConfig.resolveShowActionName("", AppConfig.SIDE_BAR_SHOW_ACTION_NAME_DEFAULT))
+        assertTrue(AppConfig.resolveShowActionName("true", AppConfig.SIDE_BAR_SHOW_ACTION_NAME_DEFAULT))
+        assertFalse(AppConfig.resolveShowActionName("invalid", AppConfig.SIDE_BAR_SHOW_ACTION_NAME_DEFAULT))
     }
 }

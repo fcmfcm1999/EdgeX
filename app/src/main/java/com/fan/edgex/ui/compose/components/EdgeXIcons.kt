@@ -32,6 +32,7 @@ object EdgeXIcons {
     @DrawableRes val Abort = R.drawable.ic_abort
     @DrawableRes val StopAll = R.drawable.ic_stop_all
     @DrawableRes val Theme = R.drawable.ic_theme
+    @DrawableRes val Title = R.drawable.ic_title
     @DrawableRes val DarkMode = R.drawable.ic_dark_mode
     @DrawableRes val Sparkle = R.drawable.ic_supporter_extra
     @DrawableRes val VolumeUp = R.drawable.ic_volume_up

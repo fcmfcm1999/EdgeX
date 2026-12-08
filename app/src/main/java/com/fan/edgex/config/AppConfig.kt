@@ -65,6 +65,17 @@ object AppConfig {
     const val CUSTOM_PANEL_COLOR = "custom_panel_color"
     const val SIDE_BAR_LEFT_COLOR = "side_bar_left_color"
     const val SIDE_BAR_RIGHT_COLOR = "side_bar_right_color"
+    const val CUSTOM_PANEL_SHOW_ACTION_NAME = "custom_panel_show_action_name"
+    const val SIDE_BAR_LEFT_SHOW_ACTION_NAME = "side_bar_left_show_action_name"
+    const val SIDE_BAR_RIGHT_SHOW_ACTION_NAME = "side_bar_right_show_action_name"
+    const val CUSTOM_PANEL_SHOW_ACTION_NAME_DEFAULT = true
+    const val SIDE_BAR_SHOW_ACTION_NAME_DEFAULT = false
+
+    fun sideBarShowActionNameKey(side: String): String =
+        if (side == "right") SIDE_BAR_RIGHT_SHOW_ACTION_NAME else SIDE_BAR_LEFT_SHOW_ACTION_NAME
+
+    fun resolveShowActionName(rawValue: String?, default: Boolean): Boolean =
+        rawValue?.trim()?.toBooleanStrictOrNull() ?: default
 
     val ZONES = listOf(
         "left_top",

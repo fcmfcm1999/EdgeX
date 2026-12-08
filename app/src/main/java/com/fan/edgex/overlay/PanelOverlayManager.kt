@@ -242,6 +242,7 @@ private class PanelOverlayWindow(
         val columns = 4
         val itemSize = (72 * dp).toInt()
         val gap = (10 * dp).toInt()
+        val showText = shouldShowActionName()
         val panelWidth = (columns * itemSize + (columns - 1) * gap + 28 * dp).toInt()
             .coerceAtMost((metrics.widthPixels * 0.92f).toInt())
 
@@ -265,7 +266,7 @@ private class PanelOverlayWindow(
                     if (index > 0) topMargin = gap
                 })
             }
-            row?.addView(createActionButton(item, itemSize, showText = true), LinearLayout.LayoutParams(
+            row?.addView(createActionButton(item, itemSize, showText = showText), LinearLayout.LayoutParams(
                 itemSize,
                 itemSize,
             ).apply {
@@ -279,16 +280,19 @@ private class PanelOverlayWindow(
     }
 
     private fun buildSideBar(items: List<PanelItem>, side: String): View {
-        val width = (76 * dp).toInt()
+        val showText = shouldShowActionName()
+        val horizontalPadding = ((if (showText) 8 else 10) * dp).toInt()
+        val width = ((if (showText) 80 else 76) * dp).toInt()
+        val buttonWidth = width - horizontalPadding * 2
         val panel = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            setPadding((10 * dp).toInt(), (16 * dp).toInt(), (10 * dp).toInt(), (16 * dp).toInt())
+            setPadding(horizontalPadding, (16 * dp).toInt(), horizontalPadding, (16 * dp).toInt())
             background = roundedBg(panelBackgroundColor(), OverlayTheme.CORNER_BAR_DP)
             elevation = OverlayTheme.ELEVATION_DP * dp
         }
         items.forEachIndexed { index, item ->
-            panel.addView(createActionButton(item, (56 * dp).toInt(), showText = false), LinearLayout.LayoutParams(
+            panel.addView(createActionButton(item, buttonWidth, showText = showText), LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 (72 * dp).toInt(),
             ).apply {
@@ -354,6 +358,17 @@ private class PanelOverlayWindow(
             setColor(color)
             cornerRadius = radiusDp * dp
         }
+
+    private fun shouldShowActionName(): Boolean = when (mode) {
+        PanelMode.Custom -> AppConfig.resolveShowActionName(
+            resolveConfig(AppConfig.CUSTOM_PANEL_SHOW_ACTION_NAME),
+            AppConfig.CUSTOM_PANEL_SHOW_ACTION_NAME_DEFAULT,
+        )
+        is PanelMode.SideBar -> AppConfig.resolveShowActionName(
+            resolveConfig(AppConfig.sideBarShowActionNameKey(mode.side)),
+            AppConfig.SIDE_BAR_SHOW_ACTION_NAME_DEFAULT,
+        )
+    }
 
     private fun panelBackgroundColor(): Int = ThemeColorResolver.resolveConfiguredColor(
         configKey = when (mode) {

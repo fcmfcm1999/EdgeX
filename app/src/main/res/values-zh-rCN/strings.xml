@@ -665,6 +665,8 @@
     <string name="compose_panel_color_follow_theme">跟随主题色</string>
     <string name="compose_custom_panel_color">面板背景颜色</string>
     <string name="compose_side_bar_color">侧边栏背景颜色</string>
+    <string name="compose_panel_show_action_name">显示动作名称</string>
+    <string name="compose_panel_show_action_name_subtitle">在面板图标下方显示动作名称</string>
     <string name="compose_slot_number">槽位 %d</string>
     <string name="compose_panel_preview">预览</string>
     <string name="compose_custom_panel_subtitle">点击任意格子，配置面板中实际显示的动作。</string>
