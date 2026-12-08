@@ -85,4 +85,71 @@ class FreezerAppPolicyTest {
 
         assertEquals(listOf("com.clock"), result)
     }
+
+    @Test
+    fun statusOf_mapsAllFourCombinations() {
+        assertEquals(FreezerAppStatus.InFreezerThawed, FreezerAppPolicy.statusOf(inFreezer = true, isFrozen = false))
+        assertEquals(FreezerAppStatus.InFreezerFrozen, FreezerAppPolicy.statusOf(inFreezer = true, isFrozen = true))
+        assertEquals(FreezerAppStatus.ExternalDisabled, FreezerAppPolicy.statusOf(inFreezer = false, isFrozen = true))
+        assertEquals(FreezerAppStatus.Normal, FreezerAppPolicy.statusOf(inFreezer = false, isFrozen = false))
+    }
+
+    @Test
+    fun sortRank_prioritizesThawedInFreezerThenFrozenThenExternalThenNormal() {
+        val ordered = listOf(
+            FreezerAppStatus.Normal,
+            FreezerAppStatus.InFreezerFrozen,
+            FreezerAppStatus.ExternalDisabled,
+            FreezerAppStatus.InFreezerThawed,
+        ).sortedBy { FreezerAppPolicy.sortRank(it) }
+
+        assertEquals(
+            listOf(
+                FreezerAppStatus.InFreezerThawed,
+                FreezerAppStatus.InFreezerFrozen,
+                FreezerAppStatus.ExternalDisabled,
+                FreezerAppStatus.Normal,
+            ),
+            ordered,
+        )
+    }
+
+    @Test
+    fun matchesFilter_separatesInFreezerThawedFrozenAndAll() {
+        val allStatuses = FreezerAppStatus.entries
+        assertEquals(
+            listOf(FreezerAppStatus.InFreezerThawed, FreezerAppStatus.InFreezerFrozen),
+            allStatuses.filter { FreezerAppPolicy.matchesFilter(it, FreezerFilterTab.InFreezer) },
+        )
+        assertEquals(
+            listOf(FreezerAppStatus.InFreezerThawed),
+            allStatuses.filter { FreezerAppPolicy.matchesFilter(it, FreezerFilterTab.Thawed) },
+        )
+        assertEquals(
+            listOf(FreezerAppStatus.InFreezerFrozen),
+            allStatuses.filter { FreezerAppPolicy.matchesFilter(it, FreezerFilterTab.Frozen) },
+        )
+        assertEquals(
+            allStatuses,
+            allStatuses.filter { FreezerAppPolicy.matchesFilter(it, FreezerFilterTab.All) },
+        )
+    }
+
+    @Test
+    fun defaultFilter_selectsInFreezerWhenNonEmptyElseAll() {
+        assertEquals(FreezerFilterTab.InFreezer, FreezerAppPolicy.defaultFilter(hasFreezerApps = true))
+        assertEquals(FreezerFilterTab.All, FreezerAppPolicy.defaultFilter(hasFreezerApps = false))
+    }
+
+    @Test
+    fun updateFreezerPackages_addsAndRemovesWithoutBlankEntries() {
+        val initial = setOf("com.a")
+        val added = FreezerAppPolicy.updateFreezerPackages(initial, " com.b ", inFreezer = true)
+        assertEquals(setOf("com.a", "com.b"), added)
+
+        val removed = FreezerAppPolicy.updateFreezerPackages(added, "com.a", inFreezer = false)
+        assertEquals(setOf("com.b"), removed)
+
+        assertEquals(removed, FreezerAppPolicy.updateFreezerPackages(removed, "  ", inFreezer = true))
+    }
 }
