@@ -186,9 +186,10 @@ class EdgeXComposeSmokeTest {
     @Test
     fun freezerTabsAndSearchRenderEmptyState() {
         composeRule.onNodeWithTag("home_tile_freezer").performScrollTo().performClick()
-        composeRule.onNodeWithText(appContext.getString(R.string.compose_filter_all)).assertIsDisplayed()
-        composeRule.onNodeWithText(appContext.getString(R.string.compose_app_frozen)).performClick()
-        composeRule.onNodeWithText(appContext.getString(R.string.compose_filter_active)).performClick()
+        composeRule.onNodeWithTag("freezer_filter_in_freezer").assertIsDisplayed().performClick()
+        composeRule.onNodeWithTag("freezer_filter_thawed").assertIsDisplayed().performClick()
+        composeRule.onNodeWithTag("freezer_filter_frozen").assertIsDisplayed().performClick()
+        composeRule.onNodeWithTag("freezer_filter_all").assertIsDisplayed().performClick()
 
         composeRule.onNodeWithTag("freezer_search").performTextInput("zzzz-no-such-package")
         waitUntilTextExists(appContext.getString(R.string.compose_no_matching_apps))

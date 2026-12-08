@@ -21,6 +21,7 @@ object EdgeXIcons {
     @DrawableRes val MoveUp = R.drawable.ic_arrow_drop_up
     @DrawableRes val MoveDown = R.drawable.ic_arrow_drop_down
     @DrawableRes val Plus = R.drawable.ic_add
+    @DrawableRes val Close = R.drawable.ic_close
     @DrawableRes val Gesture = R.drawable.ic_gesture
     @DrawableRes val Freeze = R.drawable.ic_freezer
     @DrawableRes val Keys = R.drawable.ic_keyboard
